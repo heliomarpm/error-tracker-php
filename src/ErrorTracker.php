@@ -78,6 +78,11 @@ final class ErrorTracker implements LoggerInterface
    * @param array<string, mixed> $extraContext Metadados adicionais compartilhados com todos os handlers.
    * @param array<string> $maskedKeys Chaves adicionais personalizadas para blackout no sanitizador.
    * @param bool $sanitize Habilita ou desabilita o mascaramento de dados sensíveis e de conexão (padrão true).
+   * @return self Nova instância configurada do rastreador.
+   *
+   * ```php
+   * $tracker = new ErrorTracker(appName: 'Meu App', environment: 'production');
+   * ```
    */
   public function __construct(
       ?CacheInterface $cache = null,
@@ -115,6 +120,11 @@ final class ErrorTracker implements LoggerInterface
    * @param array<string, mixed> $extraContext Metadados adicionais compartilhados com todos os handlers.
    * @param array<string> $maskedKeys Chaves adicionais personalizadas para blackout no sanitizador.
    * @param bool $sanitize Habilita ou desabilita o mascaramento de dados sensíveis e de conexão (padrão true).
+   * @return self Nova instância configurada do rastreador.
+   *
+   * ```php
+   * $tracker = ErrorTracker::create(appName: 'Meu App');
+   * ```
    */
   public static function create(
       ?CacheInterface $cache = null,
@@ -144,6 +154,12 @@ final class ErrorTracker implements LoggerInterface
 
   /**
    * Restaura os tratadores nativos de erro e exceção do PHP.
+   *
+   * @return void
+   *
+   * ```php
+   * ErrorTracker::unregister();
+   * ```
    */
   public static function unregister(): void
   {
@@ -154,12 +170,13 @@ final class ErrorTracker implements LoggerInterface
   /**
    * Define ou atualiza os parâmetros globais da aplicação compartilhados com todos os handlers via Named Arguments.
    *
-   * Exemplo:
-   *   $tracker->parameters(
-   *       appName: 'ERP Sistema',
-   *       environment: 'production',
-   *       userResolver: fn() => $_SESSION['usuario']['nome'] ?? null
-   *   );
+   * ```php
+   * $tracker->parameters(
+   *     appName: 'ERP Sistema',
+   *     environment: 'production',
+   *     userResolver: fn() => $_SESSION['usuario']['nome'] ?? null
+   * );
+   * ```
    *
    * @param string|null $appName Nome da aplicação.
    * @param string|null $environment Ambiente de execução (production, staging, dev, etc.).
@@ -169,6 +186,7 @@ final class ErrorTracker implements LoggerInterface
    * @param array<string, mixed> $extraContext Metadados extras compartilhados.
    * @param array<string> $maskedKeys Chaves adicionais personalizadas para blackout.
    * @param bool|null $sanitize Habilita ou desabilita o mascaramento de dados sensíveis e de conexão.
+   * @return self
    */
   public function parameters(
       ?string $appName = null,
@@ -212,6 +230,10 @@ final class ErrorTracker implements LoggerInterface
    * Retorna os parâmetros globais configurados.
    *
    * @return array<string, mixed>
+   *
+   * ```php
+   * $parameters = $tracker->getParameters();
+   * ```
    */
   public function getParameters(): array
   {
@@ -230,6 +252,11 @@ final class ErrorTracker implements LoggerInterface
    * Adiciona chaves adicionais para sofrerem blackout total no sanitizador.
    *
    * @param array<string> $keys
+   * @return self
+   *
+   * ```php
+   * $tracker->addMaskedKeys(['cpf', 'cartao']);
+   * ```
    */
   public function addMaskedKeys(array $keys): self
   {
@@ -239,6 +266,12 @@ final class ErrorTracker implements LoggerInterface
 
   /**
    * Retorna a instância do sanitizador de dados.
+   *
+   * @return DataSanitizer
+   *
+   * ```php
+   * $sanitizer = $tracker->getSanitizer();
+   * ```
    */
   public function getSanitizer(): DataSanitizer
   {
@@ -247,6 +280,13 @@ final class ErrorTracker implements LoggerInterface
 
   /**
    * Adiciona caminhos de arquivos, classes ou padrões para ignorar no backtrace ao determinar a origem da mensagem manual.
+   *
+   * @param string $classOrPath Caminho, classe ou padrão a ignorar.
+   * @return self
+   *
+   * ```php
+   * $tracker->addIgnoredCaller('Vendor\\Package\\Internal');
+   * ```
    */
   public function addIgnoredCaller(string $classOrPath): self
   {
@@ -262,6 +302,10 @@ final class ErrorTracker implements LoggerInterface
    * Retorna os callers configurados para serem ignorados na detecção da origem.
    *
    * @return list<string>
+   *
+   * ```php
+   * $callers = $tracker->getIgnoredCallers();
+   * ```
    */
   public function getIgnoredCallers(): array
   {
@@ -270,6 +314,13 @@ final class ErrorTracker implements LoggerInterface
 
   /**
    * Adiciona um canal de reporte (ex: Banco de Dados, E-mail, GitHub).
+   *
+   * @param HandlerInterface $handler Tratador a registrar.
+   * @return self
+   *
+   * ```php
+   * $tracker->addHandler($handler);
+   * ```
    */
   public function addHandler(HandlerInterface $handler): self
   {
@@ -280,6 +331,13 @@ final class ErrorTracker implements LoggerInterface
   /**
    * Define o comportamento final do sistema caso ocorra um erro CRÍTICO.
    * Ideal para redirecionar o usuário para a tela de erro 500 ou retornar JSON em APIs.
+   *
+   * @param callable $callback Callback executado em falhas críticas.
+   * @return self
+   *
+   * ```php
+   * $tracker->onCritical(fn() => header('Location: /500.php'));
+   * ```
    */
   public function onCritical(callable $callback): self
   {
@@ -290,6 +348,12 @@ final class ErrorTracker implements LoggerInterface
   /**
    * Assume o controle dos tratadores nativos de erro e exceção do PHP.
    * As configurações e parâmetros devem ser definidos no construtor ou via parameters().
+   *
+   * @return void
+   *
+   * ```php
+   * $tracker->register();
+   * ```
    */
   public function register(): void
   {
@@ -303,6 +367,12 @@ final class ErrorTracker implements LoggerInterface
    * Trata exceções não capturadas. Todas são consideradas falhas críticas.
    *
    * @internal Callback registrado no set_exception_handler do PHP. Não deve ser invocado diretamente pelo utilizador.
+   * @param Throwable $exception Exceção não capturada.
+   * @return void
+   *
+   * ```php
+   * $tracker->handleException($exception);
+   * ```
    */
   public function handleException(Throwable $exception): void
   {
@@ -313,6 +383,15 @@ final class ErrorTracker implements LoggerInterface
    * Trata erros nativos do PHP e traduz o nível para nossa enumeração de Severidade.
    *
    * @internal Callback registrado no set_error_handler do PHP. Não deve ser invocado diretamente pelo utilizador.
+   * @param int $level Nível do erro.
+   * @param string $message Mensagem do erro.
+   * @param string $file Arquivo onde o erro ocorreu.
+   * @param int $line Linha onde o erro ocorreu.
+   * @return bool Sempre retorna true para evitar o handler padrão do PHP.
+   *
+   * ```php
+   * $handled = $tracker->handleError(E_WARNING, 'Mensagem', __FILE__, __LINE__);
+   * ```
    */
   public function handleError(int $level, string $message, string $file = "", int $line = 0): bool
   {
@@ -338,6 +417,11 @@ final class ErrorTracker implements LoggerInterface
    * Captura erros que quebram a compilação ou estouram limites (Memory Limit, Syntax Error).
    *
    * @internal Callback registrado no register_shutdown_function do PHP. Não deve ser invocado diretamente pelo utilizador.
+   * @return void
+   *
+   * ```php
+   * $tracker->handleFatalError();
+   * ```
    */
   public function handleFatalError(): void
   {
@@ -354,6 +438,11 @@ final class ErrorTracker implements LoggerInterface
    * @param mixed $level Nível do log (ex: LogLevel::ERROR, LogLevel::INFO)
    * @param string|Stringable $message Mensagem a registrar
    * @param array<string, mixed> $context Metadados adicionais
+   * @return void
+   *
+   * ```php
+   * $tracker->log(LogLevel::ERROR, 'Falha ao processar pedido');
+   * ```
    */
   public function log(mixed $level, string|Stringable $message, array $context = []): void
   {

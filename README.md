@@ -101,6 +101,35 @@ $tracker->onCritical(function ($context) {
 $tracker->register();
 ```
 
+Também é possível instanciar diretamente o rastreador:
+
+```php
+$tracker = new ErrorTracker(
+    appName: 'Meu App',
+    environment: 'production'
+);
+```
+
+### Métodos públicos principais
+
+```php
+$tracker = ErrorTracker::create();
+ErrorTracker::unregister();
+$tracker->parameters(appName: 'Meu App');
+$parameters = $tracker->getParameters();
+$tracker->addMaskedKeys(['cpf']);
+$sanitizer = $tracker->getSanitizer();
+$tracker->addIgnoredCaller('Vendor\\Package\\Internal');
+$ignoredCallers = $tracker->getIgnoredCallers();
+$tracker->addHandler($handler);
+$tracker->onCritical(fn() => header('Location: /500.php'));
+$tracker->register();
+$tracker->handleException($exception);
+$handled = $tracker->handleError(E_WARNING, 'Mensagem', __FILE__, __LINE__);
+$tracker->handleFatalError();
+$tracker->log(LogLevel::ERROR, 'Falha ao processar pedido');
+```
+
 ---
 
 ## ⚙️ Parâmetros Globais da Aplicação (`parameters()`)
