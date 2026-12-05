@@ -1576,10 +1576,10 @@
                     <div class="subtabs-bar">
                         <div class="handlers-pills">
                             <button class="handler-pill active" onclick="switchHandlerTab('emailHtml', this)">
-                                <span>✉️ HTML</span>
+                                <span>✉️ E-mail HTML</span>
                             </button>
                             <button class="handler-pill" onclick="switchHandlerTab('emailText', this)">
-                                <span>📄 Texto</span>
+                                <span>📄 E-mail Texto</span>
                             </button>
                             <button class="handler-pill" onclick="switchHandlerTab('github', this)">
                                 <span>🐙 GitHub</span>
