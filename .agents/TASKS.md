@@ -1,7 +1,7 @@
 # Tarefas do Projeto: HeliomarPM ErrorTracker
 
 > **Meta:** Estabilização de código, modernização para PHP 8.2+, suíte de testes, Handlers desacoplados com templates externos, identidade visual e demo para Vercel\
-> **Status:** concluído | **Progresso:** 29/29 (100%) | **WIP:** 0/2 | **Atualizado em:** 2026-11-20
+> **Status:** concluído | **Progresso:** 31/31 (100%) | **WIP:** 0/2 | **Atualizado em:** 2026-12-05
 
 ## Em progresso
 
@@ -16,6 +16,24 @@
 (nenhuma)
 
 ## Concluídas recentemente
+
+- [x] **T-031 · P2 · Refatorar SmtpTransport::send() (Complex Method)** (2026-12-05)
+  - Origem: `refactor`
+  - Arquivos: [SmtpTransport.php](../src/Transports/SmtpTransport.php#L41-L67), [SmtpTransportTest.php](../tests/Unit/SmtpTransportTest.php)
+  - Evidência: 108 testes e 475 asserções aprovados no PHPUnit (100%), PHPStan 0 erros (`15/15`), Pint aprovado nos arquivos alterados (`src/Transports/SmtpTransport.php` e `tests/Unit/SmtpTransportTest.php`)
+  - DoD:
+    - [x] Decompor `SmtpTransport::send()` em helpers privados coesos (`parseRecipients`, `openSocket`, `performHandshake`, `upgradeToTls`, `authenticate`, `transmitMessage`, `buildMessagePayload`, `resolveClientHost`) mantendo assinatura pública intacta
+    - [x] Adicionar testes unitários de caracterização para strings com delimitadores vazios e arrays com espaços em branco em `SmtpTransportTest`
+
+- [x] **T-030 · P1 · Refatorar ErrorContext::__construct() (Complex Method) e priorizar server sanitizado** (2026-12-05)
+  - Origem: `code-review` (`R-01`, `R-02`, `R-03`, `R-04`)
+  - Arquivos: [ErrorContext.php](../src/ErrorContext.php#L47-L136), [ErrorContextTest.php](../tests/Unit/ErrorContextTest.php)
+  - Evidência: 106 testes e 471 asserções aprovados no PHPUnit (100%), PHPStan 0 erros (`15/15`), Pint aprovado nos arquivos alterados (`src/ErrorContext.php` e `tests/Unit/ErrorContextTest.php`)
+  - DoD:
+    - [x] Decompor `ErrorContext::__construct()` em helpers `private static` coesos mantendo assinatura pública e propriedades `public readonly` retrocompatíveis
+    - [x] Priorizar `$sanitizedRequest['server']` sobre `$_SERVER` e sanitizar `requestUri` e `referer` via `DataSanitizer`
+    - [x] Unificar checagem de `$isException` nos helpers `buildTraces()` e `extractPrevious()`
+    - [x] Isolar mutações de `$_SERVER` em `ErrorContextTest` e adicionar cobertura para `$sanitizer`, `isException: false` e `sql_params` string
 
 - [x] **T-029 · P1 · Refatorar resolução de usuário, eliminar ResolvesUserTrait e simplificar contratos de API** (2026-11-20)
   - Arquivos: [ResolvesUserTrait.php](../src/Handlers/Traits/ResolvesUserTrait.php) (removido), [AbstractHandler.php](../src/Handlers/AbstractHandler.php), [DatabaseHandler.php](../src/Handlers/DatabaseHandler.php), [EmailHandler.php](../src/Handlers/EmailHandler.php), [FilelogHandler.php](../src/Handlers/FilelogHandler.php), [GitHubIssueHandler.php](../src/Handlers/GitHubIssueHandler.php), [WebhookHandler.php](../src/Handlers/WebhookHandler.php), [ErrorContext.php](../src/ErrorContext.php), [ErrorTracker.php](../src/ErrorTracker.php), [TemplateRenderer.php](../src/Formatters/TemplateRenderer.php), [HandlerInterface.php](../src/Contracts/HandlerInterface.php), [README.md](../README.md), [HANDLERS.md](../docs/HANDLERS.md), [TEMPLATES.md](../docs/TEMPLATES.md), [index.php](../demo/index.php), [2026-11-19-analise-completa.md](./archive/2026-11-19-analise-completa.md)
