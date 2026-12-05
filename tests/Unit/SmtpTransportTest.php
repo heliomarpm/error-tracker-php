@@ -48,6 +48,24 @@ final class SmtpTransportTest extends TestCase
         $this->assertStringContainsString("Nenhum destinatário", $transport->getLastError());
     }
 
+    public function testSendReturnsFalseWhenRecipientsStringContainsOnlyDelimiters(): void
+    {
+        $transport = new SmtpTransport("smtp.example.com");
+        $result = $transport->send("from@example.com", " , ; ", "Subject", "Body");
+
+        $this->assertFalse($result);
+        $this->assertStringContainsString("Nenhum destinatário", $transport->getLastError());
+    }
+
+    public function testSendReturnsFalseWhenRecipientsArrayContainsOnlyWhitespace(): void
+    {
+        $transport = new SmtpTransport("smtp.example.com");
+        $result = $transport->send("from@example.com", [" ", ""], "Subject", "Body");
+
+        $this->assertFalse($result);
+        $this->assertStringContainsString("Nenhum destinatário", $transport->getLastError());
+    }
+
     public function testSendFailsGracefullyOnInvalidHost(): void
     {
         // Conexão em porta fechada com timeout reduzido para não travar o teste
