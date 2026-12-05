@@ -53,8 +53,6 @@
     "test:v": "phpunit --configuration phpunit.xml --colors=always --debug",
     "test:coverage": "php -d xdebug.mode=coverage vendor/bin/phpunit --configuration phpunit.xml --colors=always --coverage-text",
     "test:coverage:html": "php -d xdebug.mode=coverage vendor/bin/phpunit --configuration phpunit.xml --coverage-html coverage/",
-    "bench": "php ./benchmarks/run.php",
-    "perform": "vendor/bin/phpbench run --report=aggregate",
     "start": "php -S localhost:8001 -t ./demo demo/router.php",
     "check": [
       "@format",
@@ -62,11 +60,6 @@
     ],
     "fix": [
       "@format:fix"
-    ],
-    "qa": [
-      "@test",
-      "@bench",
-      "@perform"
     ],
     "reset": [
       "rm -rf vendor composer.lock",
