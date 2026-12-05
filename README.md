@@ -4,9 +4,9 @@
 
   <a href="https://navto.me/heliomarpm" target="_blank"><img src="https://navto.me/assets/navigatetome-brand.png" width="32"/></a>
   [![CI Status](https://github.com/heliomarpm/error-tracker-php/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/heliomarpm/error-tracker-php/actions)
+  [![SonarQube][url-sonarqube-bagde]][url-sonarqube]
   [![CodeFactor][url-codefactor-badge]][url-codefactor]
-  [![Packagist Version][url-packagist-badge]][url-packagist]
-  [![Packagist Downloads][url-packagist-downloads-badge]][url-packagist]
+  [![Packagist Version][url-packagist-badge]][url-packagist][![Packagist Downloads][url-packagist-downloads-badge]][url-packagist]
 </h1>
 
 <div class="badges">
@@ -419,3 +419,5 @@ Sinta-se livre para utilizar, customizar e estender estas bibliotecas nos seus a
 <!-- other badges -->
 [url-codefactor]: https://www.codefactor.io/repository/github/heliomarpm/error-tracker-php
 [url-codefactor-badge]: https://www.codefactor.io/repository/github/heliomarpm/error-tracker-php/badge
+[url-sonarqube-bagde]:https://sonarcloud.io/api/project_badges/measure?project=heliomarpm_error-tracker-php&metric=alert_status
+[url-sonarqube]:https://sonarcloud.io/summary/new_code?id=heliomarpm_error-tracker-php
