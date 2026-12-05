@@ -1,0 +1,8 @@
+.git
+.github
+.agents
+.vscode
+tests
+phpunit.xml
+phpstan.neon
+pint.json
