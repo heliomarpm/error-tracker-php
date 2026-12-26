@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace HeliomarPM\ErrorTracker\Tests\Unit;
 
 use HeliomarPM\ErrorTracker\DataSanitizer;
+use JsonSerializable;
 use PHPUnit\Framework\TestCase;
+use SensitiveParameter;
+use SensitiveParameterValue;
+use stdClass;
+use Stringable;
 
 final class DataSanitizerTest extends TestCase
 {
@@ -289,5 +294,99 @@ TRACE;
         $this->assertFalse($sanitizer->isEnabled());
         $this->assertSame($raw, $sanitizer->sanitize($raw));
         $this->assertSame($raw['trace'], $sanitizer->sanitizeText($raw['trace']));
+    }
+
+    public function testMasksSensitiveParameterValueDirectly(): void
+    {
+        if (!class_exists(SensitiveParameterValue::class)) {
+            $this->markTestSkipped('SensitiveParameterValue requires PHP 8.2+.');
+        }
+
+        $spv = new SensitiveParameterValue('top-secret-value');
+
+        $clean = $this->sanitizer->sanitize(['param' => $spv]);
+        $this->assertSame('********', $clean['param']);
+
+        $disabled = new DataSanitizer(enabled: false);
+        $raw = $disabled->sanitize(['param' => $spv]);
+        $this->assertSame($spv, $raw['param']);
+    }
+
+    public function testMasksObjectPropertiesMarkedWithSensitiveParameter(): void
+    {
+        if (!class_exists(SensitiveParameter::class)) {
+            $this->markTestSkipped('SensitiveParameter attribute requires PHP 8.2+.');
+        }
+
+        $dto = new class ('Heliomar', 'CODE-987654', 'heliomarpm@gmail.com') {
+            public function __construct(
+                public string $publicName,
+                #[SensitiveParameter]
+                public string $customCode,
+                public string $email,
+            ) {}
+        };
+
+        $clean = $this->sanitizer->sanitize(['dto' => $dto]);
+
+        $this->assertIsArray($clean['dto']);
+        $this->assertSame('Heliomar', $clean['dto']['publicName']);
+        $this->assertSame('********', $clean['dto']['customCode']);
+        $this->assertSame('hel*******@gmail.com', $clean['dto']['email']);
+    }
+
+    public function testMasksSensitiveParameterOnStringableObject(): void
+    {
+        if (!class_exists(SensitiveParameter::class)) {
+            $this->markTestSkipped('SensitiveParameter attribute requires PHP 8.2+.');
+        }
+
+        $obj = new class ('99442211') implements Stringable {
+            public function __construct(
+                #[SensitiveParameter]
+                private string $pin,
+            ) {}
+
+            public function __toString(): string
+            {
+                return "AuthCard(pin={$this->pin})";
+            }
+        };
+
+        $clean = $this->sanitizer->sanitize(['card' => $obj]);
+
+        $this->assertSame('AuthCard(pin=********)', $clean['card']);
+    }
+
+    public function testSanitizesObjectsJsonSerializableAndHandlesCircularReferences(): void
+    {
+        $std = new stdClass();
+        $std->name = 'Ana';
+        $std->password = 'secret';
+
+        $jsonObj = new class () implements JsonSerializable {
+            public function jsonSerialize(): array
+            {
+                return [
+                    'owner' => 'Carlos',
+                    'cpf' => '123.456.789-10',
+                ];
+            }
+        };
+
+        $circular = new stdClass();
+        $circular->label = 'root';
+        $circular->self = $circular;
+
+        $clean = $this->sanitizer->sanitize([
+            'std' => $std,
+            'json' => $jsonObj,
+            'circular' => $circular,
+        ]);
+
+        $this->assertSame(['name' => 'Ana', 'password' => '********'], $clean['std']);
+        $this->assertSame(['owner' => 'Carlos', 'cpf' => '***.***.789-10'], $clean['json']);
+        $this->assertSame('root', $clean['circular']['label']);
+        $this->assertSame('[CIRCULAR_REFERENCE]', $clean['circular']['self']);
     }
 }

@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace HeliomarPM\ErrorTracker;
 
+use JsonSerializable;
+use ReflectionClass;
+use Stringable;
+use Throwable;
+
 /**
  * Sanitizador de dados sensíveis para conformidade com LGPD/GDPR.
  *
@@ -21,6 +26,9 @@ final class DataSanitizer
         'smtp_pass', 'smtp_password', 'smtp_user', 'smtp_host',
         'redis_url', 'redis_password', 'api_key', 'apikey', 'private_key', 'access_key',
     ];
+
+    /** @var array<class-string, array<string, true>> */
+    private static array $sensitiveParamCache = [];
 
     /** @var string[] */
     private array $maskedKeys;
@@ -130,6 +138,47 @@ final class DataSanitizer
             return $data;
         }
 
+        return $this->sanitizeArray($data, $depth, []);
+    }
+
+    /**
+     * @param class-string $class
+     * @return array<string, true>
+     */
+    private static function getSensitiveParameterNames(string $class): array
+    {
+        if (!class_exists('SensitiveParameter')) {
+            return [];
+        }
+
+        if (isset(self::$sensitiveParamCache[$class])) {
+            return self::$sensitiveParamCache[$class];
+        }
+
+        $names = [];
+        for ($reflection = new ReflectionClass($class); $reflection !== false; $reflection = $reflection->getParentClass()) {
+            $constructor = $reflection->getConstructor();
+            if ($constructor === null) {
+                continue;
+            }
+
+            foreach ($constructor->getParameters() as $parameter) {
+                if ($parameter->getAttributes('SensitiveParameter') !== []) {
+                    $names[$parameter->getName()] = true;
+                }
+            }
+        }
+
+        return self::$sensitiveParamCache[$class] = $names;
+    }
+
+    /**
+     * @param array<string|int, mixed> $data
+     * @param array<int, true> $seenObjects
+     * @return array<string|int, mixed>
+     */
+    private function sanitizeArray(array $data, int $depth, array $seenObjects): array
+    {
         if ($depth >= $this->maxDepth) {
             return ['[DEPTH_LIMIT]' => '[DEPTH_LIMIT]'];
         }
@@ -140,7 +189,7 @@ final class DataSanitizer
                 if ($depth + 1 >= $this->maxDepth) {
                     $clean[$key] = '[DEPTH_LIMIT]';
                 } else {
-                    $clean[$key] = $this->sanitize($value, $depth + 1);
+                    $clean[$key] = $this->sanitizeArray($value, $depth + 1, $seenObjects);
                 }
                 continue;
             }
@@ -151,7 +200,13 @@ final class DataSanitizer
                 continue;
             }
 
-            // 2. Máscara inteligente baseada no padrão do valor (Conexão + Regex PII)
+            // 2. Objetos (inclui #[SensitiveParameter] do PHP 8.2+ e proteção contra ciclos)
+            if (is_object($value)) {
+                $clean[$key] = $this->sanitizeObjectValue($value, $depth + 1, $seenObjects);
+                continue;
+            }
+
+            // 3. Máscara inteligente baseada no padrão do valor (Conexão + Regex PII)
             if (is_string($value)) {
                 $maskedValue = $this->maskConnectionData($value);
                 $clean[$key] = $this->maskSensitivePatterns($maskedValue);
@@ -161,6 +216,105 @@ final class DataSanitizer
         }
 
         return $clean;
+    }
+
+    /**
+     * @param array<int, true> $seenObjects
+     */
+    private function sanitizeObjectValue(object $value, int $depth, array $seenObjects): mixed
+    {
+        if ($value::class === 'SensitiveParameterValue') {
+            return '********';
+        }
+
+        if ($value instanceof Throwable) {
+            return $value;
+        }
+
+        if ($value instanceof Stringable) {
+            $sensitiveNames = self::getSensitiveParameterNames($value::class);
+            if ($sensitiveNames !== []) {
+                return $this->sanitizeStringableWithSensitiveParams($value, $sensitiveNames);
+            }
+
+            return $value;
+        }
+
+        return $this->sanitizeObject($value, $depth, $seenObjects);
+    }
+
+    /**
+     * @param array<int, true> $seenObjects
+     * @return array<string|int, mixed>|string
+     */
+    private function sanitizeObject(object $object, int $depth, array $seenObjects): array|string
+    {
+        if ($depth >= $this->maxDepth) {
+            return '[DEPTH_LIMIT]';
+        }
+
+        $objectId = spl_object_id($object);
+        if (isset($seenObjects[$objectId])) {
+            return '[CIRCULAR_REFERENCE]';
+        }
+        $seenObjects[$objectId] = true;
+
+        $vars = null;
+        if ($object instanceof JsonSerializable) {
+            try {
+                $serialized = $object->jsonSerialize();
+                if (is_array($serialized)) {
+                    $vars = $serialized;
+                }
+            } catch (Throwable) {
+                $vars = null;
+            }
+        }
+
+        if ($vars === null) {
+            $vars = get_object_vars($object);
+        }
+
+        $sensitiveNames = self::getSensitiveParameterNames($object::class);
+        foreach ($sensitiveNames as $propName => $_) {
+            if (array_key_exists($propName, $vars)) {
+                $vars[$propName] = '********';
+            }
+        }
+
+        return $this->sanitizeArray($vars, $depth, $seenObjects);
+    }
+
+    /**
+     * @param array<string, true> $sensitiveNames
+     */
+    private function sanitizeStringableWithSensitiveParams(Stringable $object, array $sensitiveNames): string
+    {
+        $secrets = [];
+        $class = $object::class;
+
+        foreach (array_keys($sensitiveNames) as $propName) {
+            for ($reflection = new ReflectionClass($class); $reflection !== false; $reflection = $reflection->getParentClass()) {
+                if ($reflection->hasProperty($propName)) {
+                    $property = $reflection->getProperty($propName);
+                    if ($property->isInitialized($object)) {
+                        $propValue = $property->getValue($object);
+                        if (is_string($propValue) && strlen($propValue) >= 4) {
+                            $secrets[] = $propValue;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+
+        $text = (string)$object;
+        if ($secrets !== []) {
+            usort($secrets, static fn(string $a, string $b): int => strlen($b) <=> strlen($a));
+            $text = str_replace($secrets, '********', $text);
+        }
+
+        return $this->maskSensitivePatterns($this->maskConnectionData($text));
     }
 
     private function maskConnectionData(string $text): string
