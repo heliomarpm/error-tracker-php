@@ -158,7 +158,7 @@ $tracker->register();
 | Handler | Target | Highlights | Docs |
 | :--- | :--- | :--- | :--- |
 | **`DatabaseHandler`** | MySQL, MariaDB, SQLite | Auto-DDL, indexes & recurrence counter (`incidents`) | [Details](docs/HANDLERS.md#1-databasehandler-mysql--mariadb--sqlite) |
-| **`WebhookHandler`** | Slack, Discord, Teams, HTTP | Structured embeds/cards for ChatOps | [Details](docs/HANDLERS.md#2-webhookhandler-slack--discord--teams--genérico) |
+| **`WebhookHandler`** | Slack, Discord, Teams, HTTP | Structured embeds/cards for ChatOps | [Details](docs/HANDLERS.md#2-webhookhandler-slack--discord--teams--generic) |
 | **`GitHubIssueHandler`** | GitHub Issues API | Auto-labels, collapsible trace & recurrence comments | [Details](docs/HANDLERS.md#3-githubissuehandler) |
 | **`EmailHandler`** | SMTP (SSL/TLS) / `mail()` | Responsive HTML, plain text & `multipart/alternative` | [Details](docs/HANDLERS.md#4-emailhandler) |
 | **`FilelogHandler`** | Local disk | Daily rotation per severity with `LOCK_EX` | [Details](docs/HANDLERS.md#5-fileloghandler) |
@@ -184,6 +184,30 @@ $tracker->critical('Primary database unreachable');
 ```
 
 User resolution priority: call `$context['user']` / `['username']` → `userResolver` callback → static `userName`.
+
+<details>
+<summary><b>Public API reference</b></summary>
+
+```php
+$tracker = ErrorTracker::create(appName: 'My App');
+$tracker = new ErrorTracker(appName: 'My App', environment: 'production');
+ErrorTracker::unregister();
+$tracker->parameters(appName: 'My App');
+$parameters = $tracker->getParameters();
+$tracker->addMaskedKeys(['cpf']);
+$sanitizer = $tracker->getSanitizer();
+$tracker->addIgnoredCaller('Vendor\\Package\\Internal');
+$ignoredCallers = $tracker->getIgnoredCallers();
+$tracker->addHandler($handler);
+$tracker->onCritical(fn() => header('Location: /500.php'));
+$tracker->register();
+$tracker->handleException($exception);
+$handled = $tracker->handleError(E_WARNING, 'Message', __FILE__, __LINE__);
+$tracker->handleFatalError();
+$tracker->log(LogLevel::ERROR, 'Failed to process order');
+```
+
+</details>
 
 ---
 

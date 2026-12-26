@@ -156,11 +156,11 @@ $tracker->register();
 
 | Handler | Destino | Destaques | Docs |
 | :--- | :--- | :--- | :--- |
-| **`DatabaseHandler`** | MySQL, MariaDB, SQLite | Auto-DDL, índices e contador de reincidências (`incidents`) | [Detalhes](docs/HANDLERS.md#1-databasehandler-mysql--mariadb--sqlite) |
-| **`WebhookHandler`** | Slack, Discord, Teams, HTTP | Cards/embeds estruturados para ChatOps | [Detalhes](docs/HANDLERS.md#2-webhookhandler-slack--discord--teams--genérico) |
-| **`GitHubIssueHandler`** | GitHub Issues API | Labels automáticas, trace recolhível e comentários de reincidência | [Detalhes](docs/HANDLERS.md#3-githubissuehandler) |
-| **`EmailHandler`** | SMTP (SSL/TLS) / `mail()` | HTML responsivo, texto puro e `multipart/alternative` | [Detalhes](docs/HANDLERS.md#4-emailhandler) |
-| **`FilelogHandler`** | Disco local | Rotação diária por severidade com `LOCK_EX` | [Detalhes](docs/HANDLERS.md#5-fileloghandler) |
+| **`DatabaseHandler`** | MySQL, MariaDB, SQLite | Auto-DDL, índices e contador de reincidências (`incidents`) | [Detalhes](docs/HANDLERS.pt-BR.md#1-databasehandler-mysql--mariadb--sqlite) |
+| **`WebhookHandler`** | Slack, Discord, Teams, HTTP | Cards/embeds estruturados para ChatOps | [Detalhes](docs/HANDLERS.pt-BR.md#2-webhookhandler-slack--discord--teams--genérico) |
+| **`GitHubIssueHandler`** | GitHub Issues API | Labels automáticas, trace recolhível e comentários de reincidência | [Detalhes](docs/HANDLERS.pt-BR.md#3-githubissuehandler) |
+| **`EmailHandler`** | SMTP (SSL/TLS) / `mail()` | HTML responsivo, texto puro e `multipart/alternative` | [Detalhes](docs/HANDLERS.pt-BR.md#4-emailhandler) |
+| **`FilelogHandler`** | Disco local | Rotação diária por severidade com `LOCK_EX` | [Detalhes](docs/HANDLERS.pt-BR.md#5-fileloghandler) |
 
 ---
 
@@ -183,6 +183,30 @@ $tracker->critical('Banco de dados principal inacessível');
 ```
 
 Ordem de resolução do usuário: `$context['user']` / `['username']` → callback `userResolver` → `userName` estático.
+
+<details>
+<summary><b>Referência da API pública</b></summary>
+
+```php
+$tracker = ErrorTracker::create(appName: 'Meu App');
+$tracker = new ErrorTracker(appName: 'Meu App', environment: 'production');
+ErrorTracker::unregister();
+$tracker->parameters(appName: 'Meu App');
+$parameters = $tracker->getParameters();
+$tracker->addMaskedKeys(['cpf']);
+$sanitizer = $tracker->getSanitizer();
+$tracker->addIgnoredCaller('Vendor\\Package\\Internal');
+$ignoredCallers = $tracker->getIgnoredCallers();
+$tracker->addHandler($handler);
+$tracker->onCritical(fn() => header('Location: /500.php'));
+$tracker->register();
+$tracker->handleException($exception);
+$handled = $tracker->handleError(E_WARNING, 'Mensagem', __FILE__, __LINE__);
+$tracker->handleFatalError();
+$tracker->log(LogLevel::ERROR, 'Falha ao processar pedido');
+```
+
+</details>
 
 ---
 
@@ -210,7 +234,7 @@ $tracker->addHandler(new TelegramHandler());
 
 ## 📚 Documentação
 
-- 📡 **[Guia Completo de Handlers](docs/HANDLERS.md)** — Configuração detalhada de Banco, Webhooks, GitHub Issues (incluindo guia de PAT e deduplicação), E-mail/SMTP e Filelog.
+- 📡 **[Guia Completo de Handlers](docs/HANDLERS.pt-BR.md)** — Configuração detalhada de Banco, Webhooks, GitHub Issues (incluindo guia de PAT e deduplicação), E-mail/SMTP e Filelog.
 - 🎨 **[Guia de Templates](docs/TEMPLATES.md)** — Customize alertas HTML e texto com tags e closures.
 - 🤝 **[Guia de Contribuição](docs/CONTRIBUTING.md)** — Padrões PSR-12, Conventional Commits e testes.
 - 💬 **[Suporte e Comunidade](docs/SUPPORT.md)** — Bugs, dúvidas e sugestões de recursos.

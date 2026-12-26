@@ -1,24 +1,26 @@
-# Guia de Handlers (Canais de Alerta e Persistência)
+<p>🇺🇸 English | 🇧🇷 <a href="HANDLERS.pt-BR.md">Português</a></p>
 
-O **HeliomarPM ErrorTracker** utiliza a arquitetura baseada no padrão *Strategy / Observer*. Cada canal de notificação implementa a interface `HeliomarPM\ErrorTracker\Contracts\HandlerInterface`.
+# Handlers Guide (Alerting and Persistence Channels)
+
+**HeliomarPM ErrorTracker** uses a *Strategy / Observer* architecture. Every notification channel implements `HeliomarPM\ErrorTracker\Contracts\HandlerInterface`.
 
 ---
 
 ## 1. DatabaseHandler (MySQL / MariaDB / SQLite)
 
-Persiste os incidentes em banco de dados relacional e gerencia contadores de reincidência automaticamente (`incidents = incidents + 1` e `updated_at`).
+Persists incidents in a relational database and automatically maintains recurrence counters (`incidents = incidents + 1` and `updated_at`).
 
-### Inicialização com MySQL:
+### MySQL Setup:
 ```php
 use HeliomarPM\ErrorTracker\Handlers\DatabaseHandler;
 
-$pdo = new PDO("mysql:host=localhost;dbname=meu_banco;charset=utf8mb4", "root", "senha");
+$pdo = new PDO("mysql:host=localhost;dbname=my_db;charset=utf8mb4", "root", "password");
 $handler = new DatabaseHandler($pdo, tableName: 'error_tracker', autoCreate: true);
 
 $tracker->addHandler($handler);
 ```
 
-### Inicialização com SQLite:
+### SQLite Setup:
 ```php
 $pdo = new PDO("sqlite:" . __DIR__ . "/storage/errors.sqlite");
 $handler = new DatabaseHandler($pdo, tableName: 'error_tracker', autoCreate: true);
@@ -26,66 +28,66 @@ $handler = new DatabaseHandler($pdo, tableName: 'error_tracker', autoCreate: tru
 $tracker->addHandler($handler);
 ```
 
-* `autoCreate = true`: Cria a tabela e índices automaticamente na primeira execução se ainda não existirem.
-* `notifySeverities`: Array com os níveis de severidade aceitos (ex: `[Severity::CRITICAL, Severity::WARNING]`). Se omitido ou `null`, persiste todos os incidentes.
+* `autoCreate = true`: Automatically creates the table and indexes on first run if they do not exist yet.
+* `notifySeverities`: Array of accepted severity levels (e.g., `[Severity::CRITICAL, Severity::WARNING]`). If omitted or `null`, all incidents are persisted.
 
-> **Nota:** O usuário autenticado é configurado de forma centralizada e elegante no `ErrorTracker` (via `userResolver` ou `userName`) e propagado automaticamente no `ErrorContext` para o banco de dados.
+> **Note:** The authenticated user is configured centrally on `ErrorTracker` (via `userResolver` or `userName`) and propagated automatically inside `ErrorContext` to the database.
 
 ```php
-// Exemplo: persistir apenas avisos e falhas críticas
+// Example: persist only warnings and critical failures
 $handler = new DatabaseHandler(
     pdo: $pdo,
     notifySeverities: [Severity::CRITICAL, Severity::WARNING]
 );
 ```
 
-### Estrutura da Tabela e Índices
+### Table Schema and Indexes
 
-O handler armazena dados estruturados para permitir agregações analíticas velozes sem depender de parsing de JSON:
+The handler stores structured columns so analytical queries remain fast without parsing JSON payloads:
 
-| Coluna | Tipo (MySQL) | Tipo (SQLite) | Descrição |
+| Column | Type (MySQL) | Type (SQLite) | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `BIGINT AUTO_INCREMENT` | `INTEGER PRIMARY KEY` | Identificador único sequencial |
-| `app_name` | `VARCHAR(100) NULL` | `VARCHAR(100) NULL` | Nome da aplicação ou microsserviço |
-| `hash` | `VARCHAR(32) UNIQUE` | `VARCHAR(32) UNIQUE` | Hash MD5 do erro (arquivo + linha + mensagem) |
-| `severity` | `VARCHAR(20)` | `VARCHAR(20)` | Nível de severidade (`CRITICAL`, `ERROR`, `WARNING`, `INFO`, `DEBUG`) |
-| `error_class` | `VARCHAR(150)` | `VARCHAR(150)` | Nome da classe da exceção (ex: `PDOException`, `RuntimeException`) |
-| `previous_class`| `VARCHAR(150) NULL` | `VARCHAR(150) NULL` | Classe da causa raiz encadeada (`$e->getPrevious()`) |
-| `message` | `TEXT` | `TEXT` | Mensagem do erro |
-| `file` | `VARCHAR(255)` | `VARCHAR(255)` | Caminho relativo limpo do arquivo gerador |
-| `line` | `INT` | `INT` | Linha do erro |
-| `method` | `VARCHAR(10) NULL` | `VARCHAR(10) NULL` | Método HTTP da requisição (`GET`, `POST`, `CLI`, etc.) |
-| `uri` | `VARCHAR(255) NULL` | `VARCHAR(255) NULL` | Rota/URI onde ocorreu o incidente |
-| `user_name` | `VARCHAR(100) NULL` | `VARCHAR(100) NULL` | Nome ou identificador do usuário autenticado no contexto |
-| `trace` | `LONGTEXT` | `TEXT` | Rastreamento de pilha (Stack Trace) legível |
-| `payload` | `JSON` | `TEXT` | Payload sanitizado completo em JSON (GET, POST, SERVER, etc.) |
-| `created_at` | `DATETIME` | `DATETIME` | Data e hora do primeiro disparo |
-| `updated_at` | `DATETIME` | `DATETIME` | Data e hora da última reincidência |
-| `incidents` | `INT DEFAULT 1` | `INT DEFAULT 1` | Contador automático de ocorrências |
+| `id` | `BIGINT AUTO_INCREMENT` | `INTEGER PRIMARY KEY` | Sequential unique identifier |
+| `app_name` | `VARCHAR(100) NULL` | `VARCHAR(100) NULL` | Application or microservice name |
+| `hash` | `VARCHAR(32) UNIQUE` | `VARCHAR(32) UNIQUE` | MD5 error hash (file + line + message) |
+| `severity` | `VARCHAR(20)` | `VARCHAR(20)` | Severity level (`CRITICAL`, `ERROR`, `WARNING`, `INFO`, `DEBUG`) |
+| `error_class` | `VARCHAR(150)` | `VARCHAR(150)` | Exception class name (e.g., `PDOException`, `RuntimeException`) |
+| `previous_class`| `VARCHAR(150) NULL` | `VARCHAR(150) NULL` | Chained root-cause class (`$e->getPrevious()`) |
+| `message` | `TEXT` | `TEXT` | Error message |
+| `file` | `VARCHAR(255)` | `VARCHAR(255)` | Normalized relative source file path |
+| `line` | `INT` | `INT` | Error line number |
+| `method` | `VARCHAR(10) NULL` | `VARCHAR(10) NULL` | HTTP request method (`GET`, `POST`, `CLI`, etc.) |
+| `uri` | `VARCHAR(255) NULL` | `VARCHAR(255) NULL` | Route/URI where the incident occurred |
+| `user_name` | `VARCHAR(100) NULL` | `VARCHAR(100) NULL` | Authenticated user name or identifier |
+| `trace` | `LONGTEXT` | `TEXT` | Human-readable stack trace |
+| `payload` | `JSON` | `TEXT` | Full sanitized JSON payload (GET, POST, SERVER, etc.) |
+| `created_at` | `DATETIME` | `DATETIME` | First occurrence timestamp |
+| `updated_at` | `DATETIME` | `DATETIME` | Latest recurrence timestamp |
+| `incidents` | `INT DEFAULT 1` | `INT DEFAULT 1` | Automatic occurrence counter |
 
-**Índices de Alta Performance Criados Automaticamente:**
-* `idx_app_name`: Filtro por aplicação ou microsserviço.
-* `idx_severity`: Filtro por criticidade em painéis e relatórios.
-* `idx_error_class`: Agrupamento e contagem por tipo de exceção.
-* `idx_updated_at`: Ordenação de incidentes recentes.
-* `idx_incidents`: Identificação rápida dos gargalos mais reincidentes.
+**Automatically Created Indexes:**
+* `idx_app_name`: Filter by application or microservice.
+* `idx_severity`: Filter by severity in dashboards and reports.
+* `idx_error_class`: Group and count by exception type.
+* `idx_updated_at`: Sort recent incidents.
+* `idx_incidents`: Quickly identify the most frequent failures.
 
-### Consultas Analíticas Úteis
+### Useful Analytical Queries
 
 ```sql
--- Top 10 erros mais reincidentes
+-- Top 10 most frequent errors
 SELECT error_class, message, file, line, incidents, updated_at
 FROM error_tracker
 ORDER BY incidents DESC
 LIMIT 10;
 
--- Incidentes críticos nas últimas 24 horas
+-- Critical incidents in the last 24 hours
 SELECT id, error_class, message, uri, incidents, updated_at
 FROM error_tracker
 WHERE severity = 'CRITICAL' AND updated_at >= NOW() - INTERVAL 1 DAY
 ORDER BY updated_at DESC;
 
--- Erros agrupados por rota/endpoint da aplicação
+-- Errors grouped by route/endpoint
 SELECT method, uri, COUNT(*) as unique_errors, SUM(incidents) as total_occurrences
 FROM error_tracker
 WHERE uri IS NOT NULL
@@ -95,11 +97,11 @@ ORDER BY total_occurrences DESC;
 
 ---
 
-## 2. WebhookHandler (Slack / Discord / Teams / Genérico)
+## 2. WebhookHandler (Slack / Discord / Teams / Generic)
 
-Envia notificações estruturadas com cards/embeds diretamente para canais de ChatOps.
+Sends structured card/embed notifications directly to ChatOps channels.
 
-### Exemplo para Slack:
+### Slack Example:
 ```php
 use HeliomarPM\ErrorTracker\Handlers\WebhookHandler;
 use HeliomarPM\ErrorTracker\Severity;
@@ -114,7 +116,7 @@ $handler = new WebhookHandler(
 $tracker->addHandler($handler);
 ```
 
-### Exemplo para Discord:
+### Discord Example:
 ```php
 $handler = new WebhookHandler(
     webhookUrl: 'https://discord.com/api/webhooks/...',
@@ -128,44 +130,44 @@ $tracker->addHandler($handler);
 
 ## 3. GitHubIssueHandler
 
-Abre issues automaticamente no repositório GitHub da equipe com títulos formatados, tags de severidade (`bug`, `automated-report`, `severity:critical` / `severity:warning`), payload sanitizado e stack trace recolhível em Markdown.
+Automatically opens GitHub Issues in your team's repository with standardized titles, severity labels (`bug`, `automated-report`, `severity:critical` / `severity:warning`), sanitized payload, and collapsible Markdown stack trace.
 
-### Como Obter o Token de Acesso (PAT)
+### How to Obtain an Access Token (PAT)
 
-1. **Recomendado (Fine-grained Personal Access Token):**
-   * Acesse **GitHub > Settings > Developer Settings > Personal Access Tokens > [Fine-grained tokens](https://github.com/settings/tokens?type=beta)**.
-   * Defina um nome amigável (ex: `ErrorTracker - MeuApp Produção`) e selecione o repositório de destino.
-   * Em **Repository permissions**, configure **Issues:** `Read and write`.
-   * Clique em **Generate token** e guarde o valor gerado (iniciado em `github_pat_...`).
+1. **Recommended (Fine-grained Personal Access Token):**
+   * Go to **GitHub > Settings > Developer Settings > Personal Access Tokens > [Fine-grained tokens](https://github.com/settings/tokens?type=beta)**.
+   * Choose a descriptive name (e.g., `ErrorTracker - MyApp Production`) and select the target repository.
+   * Under **Repository permissions**, set **Issues:** `Read and write`.
+   * Click **Generate token** and store the generated value (starts with `github_pat_...`).
 
-2. **Alternativo (Tokens Classic):**
-   * Acesse **Personal access tokens > [Tokens (classic)](https://github.com/settings/tokens)** e selecione o escopo **`repo`** (privados) ou **`public_repo`** (públicos).
+2. **Alternative (Classic Tokens):**
+   * Go to **Personal access tokens > [Tokens (classic)](https://github.com/settings/tokens)** and select the **`repo`** (private) or **`public_repo`** (public) scope.
 
 > [!CAUTION]
-> **Segurança:** Nunca comite tokens no código-fonte! Carregue-os sempre de variáveis de ambiente (`$_ENV['GITHUB_TOKEN']` ou `getenv('GITHUB_TOKEN')`) ou do gerenciador de segredos da sua hospedagem.
+> **Security:** Never commit tokens to source control! Always load them from environment variables (`$_ENV['GITHUB_TOKEN']` or `getenv('GITHUB_TOKEN')`) or your hosting provider's secret manager.
 
-### Parâmetros de Configuração
+### Configuration Parameters
 
-| Parâmetro | Tipo | Padrão | Descrição |
+| Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `token` | `string` | *(obrigatório)* | Personal Access Token (PAT) do GitHub com permissão de escrita em issues. |
-| `repository` | `string` | *(obrigatório)* | Repositório no formato `usuario/repo` ou `organizacao/repo`. |
-| `application` | `string` | `'ErrorTracker'` | Nome amigável do serviço ou ambiente para o prefixo do título da issue. |
-| `notifySeverities` | `?array<Severity>` | `[CRITICAL, WARNING]` | Níveis que disparam abertura de issue. Se `null`, notifica todas. |
-| `timeoutSeconds` | `int` | `3` | Timeout em segundos da requisição HTTP cURL (não bloqueia a resposta do usuário). |
-| `deduplicateOpenIssues` | `bool` | `true` | Se `true`, busca issue aberta com o mesmo hash e insere comentário de reincidência. |
-| `bodyFormatter` | `?callable` | `null` | Closure customizada `callable(ErrorContext $context): string` para formatar o corpo em Markdown. |
-| `bodyTemplateOrPath` | `?string` | `null` | Caminho de arquivo ou string de template customizado para o corpo da issue. |
-| `commentTemplateOrPath` | `?string` | `null` | Caminho de arquivo ou string de template customizado para o comentário de reincidência. |
+| `token` | `string` | *(required)* | GitHub Personal Access Token (PAT) with write access to issues. |
+| `repository` | `string` | *(required)* | Repository in `owner/repo` or `org/repo` format. |
+| `application` | `string` | `'ErrorTracker'` | Friendly service or app name used in the issue title prefix. |
+| `notifySeverities` | `?array<Severity>` | `[CRITICAL, WARNING]` | Severity levels that open issues. `null` notifies all levels. |
+| `timeoutSeconds` | `int` | `3` | cURL HTTP timeout in seconds (avoids blocking the user response). |
+| `deduplicateOpenIssues` | `bool` | `true` | If `true`, looks up an open issue with the same hash and posts a recurrence comment. |
+| `bodyFormatter` | `?callable` | `null` | Custom closure `callable(ErrorContext $context): string` to format the Markdown body. |
+| `bodyTemplateOrPath` | `?string` | `null` | Custom template file path or string for the issue body. |
+| `commentTemplateOrPath` | `?string` | `null` | Custom template file path or string for the recurrence comment. |
 
-### Exemplo A: Configuração Essencial para Produção
+### Example A: Essential Production Setup
 ```php
 use HeliomarPM\ErrorTracker\Handlers\GitHubIssueHandler;
 use HeliomarPM\ErrorTracker\Severity;
 
 $github = new GitHubIssueHandler(
     token: $_ENV['GITHUB_TOKEN'],
-    repository: 'minha-empresa/meu-sistema',
+    repository: 'my-company/my-system',
     application: 'Checkout API (Prod)',
     notifySeverities: [Severity::CRITICAL, Severity::WARNING],
     timeoutSeconds: 3,
@@ -175,64 +177,64 @@ $github = new GitHubIssueHandler(
 $tracker->addHandler($github);
 ```
 
-### Exemplo B: Apenas Falhas Críticas (Zero Ruído no Backlog)
+### Example B: Critical Failures Only (Zero Backlog Noise)
 ```php
 $github = new GitHubIssueHandler(
     token: $_ENV['GITHUB_TOKEN'],
-    repository: 'minha-empresa/meu-sistema',
-    notifySeverities: [Severity::CRITICAL] // Ignora Warnings, Notices e Deprecations
+    repository: 'my-company/my-system',
+    notifySeverities: [Severity::CRITICAL] // Ignores Warnings, Notices, and Deprecations
 );
 ```
 
-### Exemplo C: Deduplicação Inteligente com Reincidência Automática
-Com `deduplicateOpenIssues: true` (ativado por padrão):
-1. **Primeira Ocorrência:** O handler cria uma nova issue com o hash exclusivo do erro no rodapé (`*ID do Erro: eba887...*`).
-2. **Ocorrências Seguintes:** Enquanto a issue permanecer **aberta**, novas falhas idênticas não geram spam de issues. O ErrorTracker insere um comentário de reincidência com timestamp:
+### Example C: Smart Deduplication with Automatic Recurrence Comments
+With `deduplicateOpenIssues: true` (enabled by default):
+1. **First Occurrence:** Creates a new issue with the unique error hash in the footer (`*Error ID: eba887...*`).
+2. **Subsequent Occurrences:** While the issue remains **open**, identical failures do not spawn duplicate issues. ErrorTracker appends a timestamped recurrence comment:
    ```markdown
-   🔄 **Reincidência Detectada** em 2026-10-25 17:30:00
+   🔄 **Recurrence Detected** at 2026-10-25 17:30:00
 
-   O incidente voltou a ser interceptado pela aplicação.
-   - **Severidade:** `CRITICAL`
-   - **Mensagem:** `SQLSTATE[HY000] [2002] Connection refused`
-   - **Arquivo:** `src/Database/Connection.php:28`
+   The incident was intercepted again by the application.
+   - **Severity:** `CRITICAL`
+   - **Message:** `SQLSTATE[HY000] [2002] Connection refused`
+   - **File:** `src/Database/Connection.php:28`
    - **Hash ID:** `eba8872610b3e3188d4da1c5c714cdcf`
    ```
-3. **Resolução:** Quando o time fecha a issue no GitHub, caso o bug volte a acontecer no futuro, uma nova issue é aberta normalmente.
+3. **Resolution:** Once the team closes the issue on GitHub, a future regression opens a new issue normally.
 
-### Exemplo D: Markdown Customizado via `bodyFormatter`
+### Example D: Custom Markdown via `bodyFormatter`
 ```php
 use HeliomarPM\ErrorTracker\ErrorContext;
 use HeliomarPM\ErrorTracker\Handlers\GitHubIssueHandler;
 
 $github = new GitHubIssueHandler(
     token: $_ENV['GITHUB_TOKEN'],
-    repository: 'minha-empresa/meu-sistema',
-    application: 'API Vendas',
+    repository: 'my-company/my-system',
+    application: 'Sales API',
     bodyFormatter: function (ErrorContext $context): string {
         return <<<MARKDOWN
-        ### 🚨 Incidente Detectado em {$context->serverName}
+        ### 🚨 Incident Detected on {$context->serverName}
 
-        - **Mensagem:** `{$context->message}`
-        - **Origem:** `{$context->relativeFile}:{$context->line}`
-        - **Rota:** `{$context->requestMethod} {$context->requestUri}`
-        - **Usuário:** {$context->userName}
+        - **Message:** `{$context->message}`
+        - **Origin:** `{$context->relativeFile}:{$context->line}`
+        - **Route:** `{$context->requestMethod} {$context->requestUri}`
+        - **User:** {$context->userName}
         - **Hash:** `{$context->hash}`
 
-        #### 📋 Checklist de Investigação
-        - [ ] Validar logs no Grafana/Loki
-        - [ ] Reproduzir o payload em ambiente local
-        - [ ] Criar Pull Request com teste de regressão
+        #### 📋 Investigation Checklist
+        - [ ] Check logs in Grafana/Loki
+        - [ ] Reproduce the payload locally
+        - [ ] Open a Pull Request with a regression test
 
-        #### 🔍 Rastreamento Técnico
+        #### 🔍 Stack Trace
         <details>
-        <summary>Expandir Stack Trace</summary>
+        <summary>Expand Stack Trace</summary>
 
         ```php
         {$context->trace}
         ```
         </details>
 
-        /cc @time-sustentacao @tech-lead
+        /cc @on-call-team @tech-lead
         MARKDOWN;
     }
 );
@@ -242,7 +244,7 @@ $github = new GitHubIssueHandler(
 
 ## 4. EmailHandler
 
-Dispara e-mails de alerta formatados em **HTML responsivo** ou **Texto Puro** com suporte a **SMTP autenticado (`SmtpTransport` via SSL 465 ou TLS/STARTTLS 587)**, fallback automático para a função nativa `mail()` (com envelope sender `-f`) e envio `multipart/alternative` (versão texto + HTML).
+Sends alert emails formatted as **responsive HTML** or **plain text** with **authenticated SMTP support (`SmtpTransport` over SSL 465 or TLS/STARTTLS 587)**, automatic fallback to PHP's native `mail()` (with envelope sender `-f`), and `multipart/alternative` delivery (text + HTML).
 
 ```php
 use HeliomarPM\ErrorTracker\Handlers\EmailHandler;
@@ -250,17 +252,17 @@ use HeliomarPM\ErrorTracker\Severity;
 use HeliomarPM\ErrorTracker\Transports\SmtpTransport;
 
 $handler = new EmailHandler(
-    to: 'devops@empresa.com',
-    from: 'alertas@empresa.com',
+    to: 'devops@example.com',
+    from: 'alerts@example.com',
     notifySeverities: [Severity::CRITICAL],
-    format: 'html', // ou 'text'
-    subjectTemplate: '🚨 [{{severity}}] Falha no Sistema: {{message}}',
+    format: 'html', // or 'text'
+    subjectTemplate: '🚨 [{{severity}}] System Failure: {{message}}',
     smtpTransport: new SmtpTransport(
-        host: 'smtp.seuprovedor.com',
+        host: 'smtp.yourprovider.com',
         port: 465,
-        username: 'alertas@empresa.com',
+        username: 'alerts@example.com',
         password: $_ENV['SMTP_PASS'],
-        secure: 'ssl' // 'ssl', 'tls' ou 'none'
+        secure: 'ssl' // 'ssl', 'tls', or 'none'
     ),
     multipart: true
 );
@@ -272,16 +274,16 @@ $tracker->addHandler($handler);
 
 ## 5. FilelogHandler
 
-Grava logs estruturados em disco com rotação diária automática por severidade e bloqueio exclusivo concorrente (`LOCK_EX`).
-Por padrão, utiliza o template `filelog.tpl`, gerando cabeçalhos de diagnóstico limpos (tipo de erro, causa raiz encadeada, usuário, memória, hash e stack trace simplificado).
+Writes structured logs to disk with automatic daily rotation per severity and exclusive file locking (`LOCK_EX`).
+By default, it uses the `filelog.tpl` template, producing clean diagnostic headers (error type, chained root cause, user, memory usage, hash, and simplified stack trace).
 
-* `notifySeverities`: Níveis gravados em disco (ex: `[Severity::CRITICAL, Severity::WARNING]`). Se omitido ou `null`, grava todas as severidades.
+* `notifySeverities`: Severity levels persisted to disk (e.g., `[Severity::CRITICAL, Severity::WARNING]`). If omitted or `null`, all severities are logged.
 
 ```php
 use HeliomarPM\ErrorTracker\Handlers\FilelogHandler;
 use HeliomarPM\ErrorTracker\Severity;
 
-// Gravar apenas falhas críticas e avisos
+// Persist only critical failures and warnings
 $handler = new FilelogHandler(
     logDirectory: __DIR__ . '/storage/logs',
     notifySeverities: [Severity::CRITICAL, Severity::WARNING]
@@ -289,7 +291,7 @@ $handler = new FilelogHandler(
 $tracker->addHandler($handler);
 ```
 
-Você também pode fornecer um template customizado:
+You can also provide a custom template:
 ```php
 $handler = new FilelogHandler(
     logDirectory: __DIR__ . '/storage/logs',
@@ -299,9 +301,9 @@ $handler = new FilelogHandler(
 
 ---
 
-## 6. Criando um Handler Customizado
+## 6. Creating a Custom Handler
 
-Implemente `HandlerInterface` (ou estenda `HeliomarPM\ErrorTracker\Handlers\AbstractHandler` para reutilizar o filtro `shouldReport()` e o motor de templates `renderer()`):
+Implement `HandlerInterface` (or extend `HeliomarPM\ErrorTracker\Handlers\AbstractHandler` to reuse `shouldReport()` and `renderer()`):
 
 ```php
 namespace App\ErrorHandlers;
@@ -315,17 +317,17 @@ class TelegramHandler implements HandlerInterface
     {
         $payload = [
             'chat_id' => '-100123456789',
-            'text' => "🚨 [{$context->severity->name}] {$context->message}\nArquivo: {$context->file}:{$context->line}",
+            'text' => "🚨 [{$context->severity->name}] {$context->message}\nFile: {$context->file}:{$context->line}",
         ];
-        // Envio HTTP...
+        // HTTP dispatch...
     }
 }
 ```
 
 ---
 
-## 🔗 Veja Também
+## 🔗 See Also
 
-* [Guia de Templates e Customização](./TEMPLATES.md)
-* [README Principal](../README.md)
-* [Guia de Contribuição](./CONTRIBUTING.md)
+* [Templates & Customization Guide](./TEMPLATES.md)
+* [Main README](../README.md)
+* [Contributing Guide](./CONTRIBUTING.md)
