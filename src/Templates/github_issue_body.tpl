@@ -22,6 +22,16 @@
 </details>
 
 <!-- /IF_TRACE -->
+<!-- IF_BREADCRUMBS -->
+#### 🧭 Breadcrumbs
+<details><summary>Clique para expandir</summary>
+
+```text
+{{breadcrumbs}}
+```
+</details>
+
+<!-- /IF_BREADCRUMBS -->
 #### 📦 Payload e Ambiente (Sanitizado)
 <details><summary>Clique para expandir</summary>
 

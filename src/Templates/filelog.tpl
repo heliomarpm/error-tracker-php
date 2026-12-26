@@ -24,6 +24,12 @@ Stack Trace:
 {{trace}}
 <!-- /IF_TRACE -->
 
+<!-- IF_BREADCRUMBS -->
+
+Breadcrumbs:
+{{breadcrumbs}}
+<!-- /IF_BREADCRUMBS -->
+
 Payload:
 {{payload}}
 --------------------------------------------------------------------------------

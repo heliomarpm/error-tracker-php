@@ -40,9 +40,12 @@ final class ErrorContext
     public readonly ?string $referer;
     public readonly ?string $sqlQuery;
     public readonly ?string $sqlParams;
+    /** @var list<array{timestamp: string, level: string, category: string, message: string, data: array<string|int, mixed>}> */
+    public readonly array $breadcrumbs;
 
     /**
      * @param array<string|int, mixed> $sanitizedRequest
+     * @param list<array{timestamp: string, level: string, category: string, message: string, data: array<string|int, mixed>}> $breadcrumbs
      */
     public function __construct(
         Throwable $e,
@@ -54,7 +57,8 @@ final class ErrorContext
         ?string $appName = null,
         ?string $environment = null,
         ?string $serverName = null,
-        ?DataSanitizer $sanitizer = null
+        ?DataSanitizer $sanitizer = null,
+        array $breadcrumbs = []
     ) {
         $this->isException = $isException;
         $this->severity = $severity;
@@ -88,6 +92,7 @@ final class ErrorContext
         [$this->sqlQuery, $this->sqlParams] = self::extractSqlMetadata($sanitizedRequest);
         $this->memoryUsage = self::formatMemoryUsage(memory_get_peak_usage(true));
         $this->userName = self::resolveUserName($userName, $sanitizedRequest);
+        $this->breadcrumbs = $breadcrumbs;
 
         // O segredo da deduplicação: Um hash único para este erro exato
         $this->hash = md5($this->file . $this->line . $this->message);

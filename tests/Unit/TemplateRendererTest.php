@@ -228,4 +228,43 @@ final class TemplateRendererTest extends TestCase
         $this->assertStringContainsString('SQL: INSERT INTO tb_itens (id) VALUES (1)', $rendered);
         $this->assertStringContainsString('"id":1', $rendered);
     }
+
+    public function testRendersBreadcrumbsBlockOnlyWhenPresent(): void
+    {
+        $templatesDir = dirname(__DIR__, 2) . '/src/Templates';
+
+        $withoutBreadcrumbs = new ErrorContext(new Exception('No crumbs'), [], Severity::CRITICAL);
+        $withBreadcrumbs = new ErrorContext(
+            new Exception('With crumbs'),
+            [],
+            Severity::CRITICAL,
+            breadcrumbs: [
+                [
+                    'timestamp' => '2026-12-25 22:00:00',
+                    'level' => 'INFO',
+                    'category' => 'checkout',
+                    'message' => 'Cart validated',
+                    'data' => ['items' => 3],
+                ],
+            ]
+        );
+
+        $markers = [
+            'email_html.tpl' => '🧭 Breadcrumbs (Rastro de Eventos)',
+            'github_issue_body.tpl' => '#### 🧭 Breadcrumbs',
+            'filelog.tpl' => "\nBreadcrumbs:\n",
+        ];
+
+        foreach ($markers as $tpl => $marker) {
+            $path = "{$templatesDir}/{$tpl}";
+
+            $emptyRendered = $this->renderer->render($path, $withoutBreadcrumbs);
+            $this->assertStringNotContainsString($marker, $emptyRendered, "Template {$tpl} não deve renderizar bloco vazio.");
+
+            $fullRendered = $this->renderer->render($path, $withBreadcrumbs);
+            $this->assertStringContainsString($marker, $fullRendered, "Template {$tpl} deve exibir seção de Breadcrumbs.");
+            $this->assertStringContainsString('Cart validated', $fullRendered);
+            $this->assertStringContainsString('"items":3', $fullRendered);
+        }
+    }
 }

@@ -32,6 +32,7 @@ Qualquer template ou formato que utilize `TemplateRenderer` suporta as seguintes
 | `{{referer}}` | URL de origem (`HTTP_REFERER`), quando presente | `https://app.example.com/checkout` |
 | `{{sql}}` | Consulta SQL associada ao incidente (via `context['sql']`) | `SELECT * FROM pedidos WHERE id = :id` |
 | `{{sql_params}}` | Parâmetros da consulta SQL (via `context['sql_params']`) | `{"id": 10}` |
+| `{{breadcrumbs}}` | Rastro de eventos intermediários anexados em `WARNING`/`CRITICAL` | `[2026-12-25 22:00:00] [INFO] (checkout) Cart validated` |
 | `{{trace}}` / `{{stack_trace}}` | Stack trace formatado legível com paths relativos e chamadas | `src/Order.php(42)\n    at src/Controller.php(15): Checkout->process()` |
 | `{{compact_trace}}` | Stack trace compacto apenas com arquivo e linha | `src/Order.php(42)\n    at src/Controller.php(15)` |
 | `{{detailed_trace}}` | Stack trace detalhado com chamada de método/função | `src/Order.php(42)\n    at src/Controller.php(15): Checkout->process()` |
@@ -78,6 +79,7 @@ Stack Trace:
 * **`<!-- IF_PREVIOUS -->`**: Exibido apenas se houver uma exceção encadeada (`$e->getPrevious()`). Se o erro não tiver causa anterior, todo o bloco é removido sem deixar linhas em branco.
 * **`<!-- IF_USER -->`**: Exibido apenas quando houver usuário autenticado no contexto (`$context->userName`).
 * **`<!-- IF_SQL -->` / `<!-- IF_SQL_PARAMS -->`**: Exibidos quando houver consulta SQL (`context['sql']`) ou parâmetros SQL (`context['sql_params']`).
+* **`<!-- IF_BREADCRUMBS -->`**: Exibido apenas quando houver breadcrumbs anexados ao `ErrorContext` (`WARNING` ou `CRITICAL`).
 * **`<!-- IF_REFERER -->`**: Exibido quando houver URL de origem (`HTTP_REFERER`).
 * **`<!-- IF_PRODUCTION -->` / `<!-- IF_STAGING -->` / `<!-- IF_DEVELOPMENT -->`**: Exibidos de acordo com o ambiente configurado (`environment`; `DEVELOPMENT` aceita também `DEV` e `LOCAL`).
 * Qualquer outra tag extra passada em `$extraTags` também pode ser avaliada (ex.: `<!-- IF_MINHA_TAG -->`).

@@ -125,6 +125,16 @@
       </div>
 <!-- /IF_TRACE -->
 
+<!-- IF_BREADCRUMBS -->
+      <!-- Breadcrumbs -->
+      <h3 style="margin: 0 0 10px 0; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #c084fc;">
+        🧭 Breadcrumbs (Rastro de Eventos)
+      </h3>
+      <div style="background-color: #0d1117; border: 1px solid rgba(192, 132, 252, 0.35); border-radius: 8px; padding: 16px; margin-bottom: 24px; overflow-x: auto;">
+        <pre style="margin: 0; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 12px; line-height: 1.6; color: #d8b4fe; white-space: pre-wrap; word-break: break-all;">{{breadcrumbs}}</pre>
+      </div>
+<!-- /IF_BREADCRUMBS -->
+
       <!-- Payload Sanitizado -->
       <h3 style="margin: 0 0 10px 0; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #3fb950;">
         📦 Payload e Ambiente (Sanitizado)

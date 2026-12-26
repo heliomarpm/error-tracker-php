@@ -811,4 +811,79 @@ final class ErrorTrackerTest extends TestCase
         $this->assertNotNull($reportedContext);
         $this->assertSame('processor_user', $reportedContext->userName);
     }
+
+    public function testAddBreadcrumbRespectsMaxLimitSanitizesAndAttachesToWarningAndCritical(): void
+    {
+        $tracker = ErrorTracker::create(cache: $this->cache, maxBreadcrumbs: 3);
+
+        /** @var ErrorContext|null $reportedContext */
+        $reportedContext = null;
+        $handler = new class (function (ErrorContext $c) use (&$reportedContext) {
+            $reportedContext = $c;
+        }) implements HandlerInterface {
+            public function __construct(private $callback) {}
+            public function report(ErrorContext $context): void
+            {
+                ($this->callback)($context);
+            }
+        };
+        $tracker->addHandler($handler);
+
+        $tracker->addBreadcrumb('Step 1', 'flow');
+        $tracker->addBreadcrumb('Step 2', 'flow');
+        $tracker->addBreadcrumb('Step 3', 'auth', Severity::INFO, ['password' => 'secret123']);
+        $tracker->addBreadcrumb('Step 4', 'checkout', Severity::NOTICE, ['email' => 'heliomarpm@gmail.com']);
+
+        $breadcrumbs = $tracker->getBreadcrumbs();
+        $this->assertCount(3, $breadcrumbs);
+        $this->assertSame('Step 2', $breadcrumbs[0]['message']);
+        $this->assertSame('********', $breadcrumbs[1]['data']['password']);
+        $this->assertSame('hel*******@gmail.com', $breadcrumbs[2]['data']['email']);
+
+        // INFO não anexa breadcrumbs
+        $tracker->info('Info event');
+        $this->assertNotNull($reportedContext);
+        $this->assertSame([], $reportedContext->breadcrumbs);
+
+        // WARNING anexa breadcrumbs
+        $tracker->warning('Warning event');
+        $this->assertCount(3, $reportedContext->breadcrumbs);
+
+        // CRITICAL anexa breadcrumbs
+        $tracker->handleException(new RuntimeException('Critical failure'));
+        $this->assertCount(3, $reportedContext->breadcrumbs);
+
+        // clearBreadcrumbs remove todos
+        $tracker->clearBreadcrumbs();
+        $this->assertSame([], $tracker->getBreadcrumbs());
+    }
+
+    public function testBufferLowSeverityActsAsFingersCrossedBuffer(): void
+    {
+        $tracker = ErrorTracker::create(cache: $this->cache, bufferLowSeverity: true);
+
+        $events = [];
+        $handler = new class (function (ErrorContext $c) use (&$events) {
+            $events[] = $c;
+        }) implements HandlerInterface {
+            public function __construct(private $callback) {}
+            public function report(ErrorContext $context): void
+            {
+                ($this->callback)($context);
+            }
+        };
+        $tracker->addHandler($handler);
+
+        $tracker->info('Loaded cart', ['items' => 2]);
+        $tracker->notice('Coupon applied', ['code' => 'SAVE10']);
+        $this->assertCount(0, $events);
+        $this->assertCount(2, $tracker->getBreadcrumbs());
+
+        $tracker->handleException(new RuntimeException('Payment declined'));
+        $this->assertCount(1, $events);
+        $this->assertSame('Payment declined', $events[0]->message);
+        $this->assertCount(2, $events[0]->breadcrumbs);
+        $this->assertSame('Loaded cart', $events[0]->breadcrumbs[0]['message']);
+        $this->assertSame('Coupon applied', $events[0]->breadcrumbs[1]['message']);
+    }
 }

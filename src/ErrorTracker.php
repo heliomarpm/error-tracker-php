@@ -68,6 +68,12 @@ final class ErrorTracker implements LoggerInterface
   /** @var list<callable(array<string, mixed>): array<string, mixed>> */
   private array $processors = [];
 
+  /** @var list<array{timestamp: string, level: string, category: string, message: string, data: array<string|int, mixed>}> */
+  private array $breadcrumbs = [];
+
+  private int $maxBreadcrumbs = 50;
+  private bool $bufferLowSeverity = false;
+
   /**
    * Inicializa o rastreador.
    *
@@ -81,6 +87,8 @@ final class ErrorTracker implements LoggerInterface
    * @param array<string, mixed> $extraContext Metadados adicionais compartilhados com todos os handlers.
    * @param array<string> $maskedKeys Chaves adicionais personalizadas para blackout no sanitizador.
    * @param bool $sanitize Habilita ou desabilita o mascaramento de dados sensíveis e de conexão (padrão true).
+   * @param int $maxBreadcrumbs Limite máximo de breadcrumbs retidos em memória (padrão 50; 0 desativa).
+   * @param bool $bufferLowSeverity Quando true, atua como buffer condicional (FingersCrossed) para logs INFO/NOTICE/DEPRECATED.
    * @return self Nova instância configurada do rastreador.
    *
    * ```php
@@ -97,7 +105,9 @@ final class ErrorTracker implements LoggerInterface
       ?string $serverName = null,
       array $extraContext = [],
       array $maskedKeys = [],
-      bool $sanitize = true
+      bool $sanitize = true,
+      int $maxBreadcrumbs = 50,
+      bool $bufferLowSeverity = false
   ) {
     $this->sanitizer = new DataSanitizer($maskedKeys, enabled: $sanitize);
     $this->cache = $cache;
@@ -108,6 +118,8 @@ final class ErrorTracker implements LoggerInterface
     $this->environment = $environment;
     $this->serverName = $serverName;
     $this->extraContext = $extraContext;
+    $this->maxBreadcrumbs = max(0, $maxBreadcrumbs);
+    $this->bufferLowSeverity = $bufferLowSeverity;
   }
 
   /**
@@ -123,6 +135,8 @@ final class ErrorTracker implements LoggerInterface
    * @param array<string, mixed> $extraContext Metadados adicionais compartilhados com todos os handlers.
    * @param array<string> $maskedKeys Chaves adicionais personalizadas para blackout no sanitizador.
    * @param bool $sanitize Habilita ou desabilita o mascaramento de dados sensíveis e de conexão (padrão true).
+   * @param int $maxBreadcrumbs Limite máximo de breadcrumbs retidos em memória (padrão 50; 0 desativa).
+   * @param bool $bufferLowSeverity Quando true, atua como buffer condicional (FingersCrossed) para logs INFO/NOTICE/DEPRECATED.
    * @return self Nova instância configurada do rastreador.
    *
    * ```php
@@ -139,7 +153,9 @@ final class ErrorTracker implements LoggerInterface
       ?string $serverName = null,
       array $extraContext = [],
       array $maskedKeys = [],
-      bool $sanitize = true
+      bool $sanitize = true,
+      int $maxBreadcrumbs = 50,
+      bool $bufferLowSeverity = false
   ): self {
     return new self(
         cache: $cache,
@@ -151,7 +167,9 @@ final class ErrorTracker implements LoggerInterface
         serverName: $serverName,
         extraContext: $extraContext,
         maskedKeys: $maskedKeys,
-        sanitize: $sanitize
+        sanitize: $sanitize,
+        maxBreadcrumbs: $maxBreadcrumbs,
+        bufferLowSeverity: $bufferLowSeverity
     );
   }
 
@@ -189,6 +207,8 @@ final class ErrorTracker implements LoggerInterface
    * @param array<string, mixed> $extraContext Metadados extras compartilhados.
    * @param array<string> $maskedKeys Chaves adicionais personalizadas para blackout.
    * @param bool|null $sanitize Habilita ou desabilita o mascaramento de dados sensíveis e de conexão.
+   * @param int|null $maxBreadcrumbs Limite máximo de breadcrumbs retidos em memória (0 desativa).
+   * @param bool|null $bufferLowSeverity Quando true, ativa o buffer condicional (FingersCrossed) para logs de baixa severidade.
    * @return self
    */
   public function parameters(
@@ -199,7 +219,9 @@ final class ErrorTracker implements LoggerInterface
       ?callable $userResolver = null,
       array $extraContext = [],
       array $maskedKeys = [],
-      ?bool $sanitize = null
+      ?bool $sanitize = null,
+      ?int $maxBreadcrumbs = null,
+      ?bool $bufferLowSeverity = null
   ): self {
     if ($appName !== null) {
       $this->appName = $appName;
@@ -225,6 +247,12 @@ final class ErrorTracker implements LoggerInterface
     if ($sanitize !== null) {
       $this->sanitizer->setEnabled($sanitize);
     }
+    if ($maxBreadcrumbs !== null) {
+      $this->maxBreadcrumbs = max(0, $maxBreadcrumbs);
+    }
+    if ($bufferLowSeverity !== null) {
+      $this->bufferLowSeverity = $bufferLowSeverity;
+    }
 
     return $this;
   }
@@ -248,6 +276,8 @@ final class ErrorTracker implements LoggerInterface
         'extraContext' => $this->extraContext,
         'maskedKeys' => $this->sanitizer->getMaskedKeys(),
         'sanitize' => $this->sanitizer->isEnabled(),
+        'maxBreadcrumbs' => $this->maxBreadcrumbs,
+        'bufferLowSeverity' => $this->bufferLowSeverity,
     ];
   }
 
@@ -344,6 +374,74 @@ final class ErrorTracker implements LoggerInterface
   public function getProcessors(): array
   {
     return $this->processors;
+  }
+
+  /**
+   * Registra um breadcrumb (evento intermediário) em memória para ser anexado em falhas WARNING ou CRITICAL.
+   *
+   * @param string $message Descrição curta do evento.
+   * @param string $category Categoria do evento (ex: app, auth, db, http).
+   * @param Severity $level Severidade do breadcrumb.
+   * @param array<string|int, mixed> $data Metadados adicionais (sanitizados automaticamente).
+   * @return self
+   *
+   * ```php
+   * $tracker->addBreadcrumb('Checkout started', 'checkout', Severity::INFO, ['order_id' => 1042]);
+   * ```
+   */
+  public function addBreadcrumb(
+      string $message,
+      string $category = 'app',
+      Severity $level = Severity::INFO,
+      array $data = []
+  ): self {
+    if ($this->maxBreadcrumbs === 0) {
+      return $this;
+    }
+
+    if (count($this->breadcrumbs) >= $this->maxBreadcrumbs) {
+      array_shift($this->breadcrumbs);
+    }
+
+    $this->breadcrumbs[] = [
+        'timestamp' => date('Y-m-d H:i:s'),
+        'level' => $level->name,
+        'category' => $category,
+        'message' => $this->sanitizer->sanitizeText($message),
+        'data' => $this->sanitizer->sanitize($data),
+    ];
+
+    return $this;
+  }
+
+  /**
+   * Retorna os breadcrumbs atualmente armazenados em memória.
+   *
+   * @return list<array{timestamp: string, level: string, category: string, message: string, data: array<string|int, mixed>}>
+   *
+   * ```php
+   * $breadcrumbs = $tracker->getBreadcrumbs();
+   * ```
+   */
+  public function getBreadcrumbs(): array
+  {
+    return $this->breadcrumbs;
+  }
+
+  /**
+   * Limpa os breadcrumbs armazenados em memória.
+   *
+   * @return self
+   *
+   * ```php
+   * $tracker->clearBreadcrumbs();
+   * ```
+   */
+  public function clearBreadcrumbs(): self
+  {
+    $this->breadcrumbs = [];
+
+    return $this;
   }
 
   /**
@@ -598,6 +696,12 @@ final class ErrorTracker implements LoggerInterface
       array $extraContext = [],
       bool $isException = true
   ): void {
+    // 0. Modo FingersCrossed: acumula logs manuais de baixa severidade como breadcrumbs
+    if ($this->bufferLowSeverity && !$isException && !in_array($severity, [Severity::WARNING, Severity::CRITICAL], true)) {
+      $this->addBreadcrumb($exception->getMessage(), 'log', $severity, $extraContext);
+      return;
+    }
+
     // 1. Coleta e sanitiza os dados (mascarando senhas, CPFs, cartões)
     $rawRequest = [
         'post' => $_POST,
@@ -646,6 +750,10 @@ final class ErrorTracker implements LoggerInterface
       $resolvedUser = $this->userName;
     }
 
+    $attachedBreadcrumbs = in_array($severity, [Severity::WARNING, Severity::CRITICAL], true)
+        ? $this->breadcrumbs
+        : [];
+
     $context = new ErrorContext(
         $exception,
         $requestData,
@@ -655,7 +763,8 @@ final class ErrorTracker implements LoggerInterface
         appName: $this->appName,
         environment: $this->environment,
         serverName: $this->serverName,
-        sanitizer: $this->sanitizer
+        sanitizer: $this->sanitizer,
+        breadcrumbs: $attachedBreadcrumbs
     );
 
     // 3. Verificação de Deduplicação via Cache

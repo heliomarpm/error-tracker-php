@@ -12,6 +12,7 @@ use HeliomarPM\ErrorTracker\Handlers\EmailHandler;
 use HeliomarPM\ErrorTracker\Handlers\FilelogHandler;
 use HeliomarPM\ErrorTracker\Handlers\GitHubIssueHandler;
 use HeliomarPM\ErrorTracker\Handlers\WebhookHandler;
+use HeliomarPM\ErrorTracker\Processors\RequestIdProcessor;
 use HeliomarPM\ErrorTracker\Severity;
 use Psr\SimpleCache\CacheInterface;
 
@@ -195,7 +196,8 @@ try {
         };
 
         $tracker->addHandler($counterHandler);
-        $tracker->addHandler($captureHandler);
+        $tracker->addProcessor(new RequestIdProcessor());
+    $tracker->addHandler($captureHandler);
 
         $fakeException = new RuntimeException('Falha de conexão com gateway de pagamentos (Ataque DDoS)');
         for ($i = 0; $i < 50; $i++) {
@@ -230,6 +232,7 @@ try {
         serverName: 'demo-cloud-node-01',
         userName: !empty($input['username']) ? (string)$input['username'] : 'heliomarpm.dev'
     );
+    $tracker->addProcessor(new RequestIdProcessor());
     $tracker->addHandler($captureHandler);
 
     if ($action === 'sanitization') {
@@ -251,6 +254,10 @@ try {
     } elseif ($action === 'warning') {
         $tracker->warning('Uso de endpoint depreciado v1/pedidos detectado.');
     } elseif ($action === 'exception') {
+        $tracker->addBreadcrumb('Checkout iniciado', 'checkout', Severity::INFO, ['cart_id' => 'CRT-9042']);
+        $tracker->addBreadcrumb('Carrinho validado', 'inventory', Severity::INFO, ['items' => 3]);
+        $tracker->addBreadcrumb('Conectando ao gateway de cartão', 'payment', Severity::NOTICE, ['provider' => 'acme-pay']);
+
         $rootCause = new PDOException("SQLSTATE[HY000] [1045] Access denied for user 'root'@'10.0.0.20' em mysql:host=10.0.0.20;port=3306;dbname=salvar_prod", 1045);
         $fakeException = new RuntimeException(
             (string)($input['error_message'] ?? 'Falha ao processar pagamento com cartão: Timeout no gateway de transações'),

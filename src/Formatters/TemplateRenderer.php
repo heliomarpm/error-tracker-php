@@ -104,6 +104,9 @@ final class TemplateRenderer
             'sql' => (string)($context->sqlQuery ?? ''),
             'sql_params' => (string)($context->sqlParams ?? ''),
 
+            // Breadcrumbs
+            'breadcrumbs' => $this->formatBreadcrumbs($context),
+
             // Payload Sanitizado
             'payload' => $payloadJson,
         ], $extraTags);
@@ -153,6 +156,7 @@ final class TemplateRenderer
                         'SQL' => !empty($context->sqlQuery),
                         'SQL_PARAMS' => !empty($context->sqlParams),
                         'REFERER' => !empty($context->referer),
+                        'BREADCRUMBS' => $context->breadcrumbs !== [],
                         default => !empty($tags[strtolower($cond)] ?? '') || !empty($tags[$cond] ?? ''),
                     };
 
@@ -178,5 +182,26 @@ final class TemplateRenderer
         }
 
         return $templateOrPath;
+    }
+
+    private function formatBreadcrumbs(ErrorContext $context): string
+    {
+        if ($context->breadcrumbs === []) {
+            return '';
+        }
+
+        $lines = [];
+        foreach ($context->breadcrumbs as $item) {
+            $line = "[{$item['timestamp']}] [{$item['level']}] ({$item['category']}) {$item['message']}";
+            if ($item['data'] !== []) {
+                $encoded = json_encode($item['data'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                if ($encoded !== false) {
+                    $line .= ' ' . $encoded;
+                }
+            }
+            $lines[] = $line;
+        }
+
+        return implode("\n", $lines);
     }
 }
