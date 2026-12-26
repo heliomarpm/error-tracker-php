@@ -18,8 +18,8 @@ class DocumentationCoverageTest extends TestCase
 
         $methods = array_values(array_filter(
             $methods,
-            static fn(ReflectionMethod $method): bool =>
-                $method->getFileName() === (new ReflectionClass(ErrorTracker::class))->getFileName()
+            static fn(ReflectionMethod $method): bool
+                => $method->getFileName() === (new ReflectionClass(ErrorTracker::class))->getFileName()
         ));
 
         $this->assertNotEmpty($methods);
@@ -51,8 +51,8 @@ class DocumentationCoverageTest extends TestCase
 
         $methods = array_filter(
             $reflection->getMethods(ReflectionMethod::IS_PUBLIC),
-            static fn(ReflectionMethod $method): bool =>
-                $method->getFileName() === (new ReflectionClass(ErrorTracker::class))->getFileName()
+            static fn(ReflectionMethod $method): bool
+                => $method->getFileName() === (new ReflectionClass(ErrorTracker::class))->getFileName()
         );
 
         foreach ($methods as $method) {
