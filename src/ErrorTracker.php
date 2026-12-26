@@ -65,6 +65,9 @@ final class ErrorTracker implements LoggerInterface
   /** @var list<string> */
   private array $ignoredCallers = [];
 
+  /** @var list<callable(array<string, mixed>): array<string, mixed>> */
+  private array $processors = [];
+
   /**
    * Inicializa o rastreador.
    *
@@ -310,6 +313,37 @@ final class ErrorTracker implements LoggerInterface
   public function getIgnoredCallers(): array
   {
     return $this->ignoredCallers;
+  }
+
+  /**
+   * Registra um processor para enriquecer dinamicamente o contexto antes da sanitização e do envio aos handlers.
+   *
+   * @param (callable(array<string, mixed>): array<string, mixed>) $processor Callback que recebe e retorna o array de contexto.
+   * @return self
+   *
+   * ```php
+   * $tracker->addProcessor(fn(array $context): array => [...$context, 'request_id' => 'req-123']);
+   * ```
+   */
+  public function addProcessor(callable $processor): self
+  {
+    $this->processors[] = $processor;
+
+    return $this;
+  }
+
+  /**
+   * Retorna os processors registrados no rastreador.
+   *
+   * @return list<callable(array<string, mixed>): array<string, mixed>>
+   *
+   * ```php
+   * $processors = $tracker->getProcessors();
+   * ```
+   */
+  public function getProcessors(): array
+  {
+    return $this->processors;
   }
 
   /**
@@ -572,6 +606,17 @@ final class ErrorTracker implements LoggerInterface
     ];
 
     $mergedContext = array_merge($this->extraContext, $extraContext);
+
+    foreach ($this->processors as $processor) {
+      try {
+        $result = $processor($mergedContext);
+        if (is_array($result)) {
+          $mergedContext = $result;
+        }
+      } catch (Throwable) {
+        // Absorve falhas em processors customizados para manter a resiliência do rastreamento
+      }
+    }
 
     if (!empty($mergedContext)) {
       $rawRequest['context'] = $mergedContext;

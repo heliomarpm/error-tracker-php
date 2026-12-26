@@ -722,4 +722,93 @@ final class ErrorTrackerTest extends TestCase
 
         $this->assertSame('Raw MinhaSenha123 email=ana.silva@example.com cpf=123.456.789-10', $reportedContext->message);
     }
+
+    public function testExecutesRegisteredProcessorsAndSanitizesTheirOutput(): void
+    {
+        $tracker = new ErrorTracker($this->cache);
+
+        /** @var ErrorContext|null $reportedContext */
+        $reportedContext = null;
+        $handler = new class (function (ErrorContext $c) use (&$reportedContext) {
+            $reportedContext = $c;
+        }) implements HandlerInterface {
+            public function __construct(private $callback) {}
+            public function report(ErrorContext $context): void
+            {
+                ($this->callback)($context);
+            }
+        };
+        $tracker->addHandler($handler);
+
+        $tracker->addProcessor(static fn(array $context): array => [...$context, 'request_id' => 'req-abc']);
+        $tracker->addProcessor(static fn(array $context): array => [
+            ...$context,
+            'tenant_id' => 'acme',
+            'api_key' => 'sk_live_secret_123',
+        ]);
+
+        $this->assertCount(2, $tracker->getProcessors());
+
+        $tracker->warning('Processor enrichment test');
+
+        $this->assertNotNull($reportedContext);
+        $ctx = $reportedContext->requestData['context'] ?? [];
+        $this->assertSame('req-abc', $ctx['request_id'] ?? null);
+        $this->assertSame('acme', $ctx['tenant_id'] ?? null);
+        $this->assertSame('********', $ctx['api_key'] ?? null);
+    }
+
+    public function testProcessorExceptionDoesNotBreakErrorTracking(): void
+    {
+        $tracker = new ErrorTracker($this->cache);
+
+        /** @var ErrorContext|null $reportedContext */
+        $reportedContext = null;
+        $handler = new class (function (ErrorContext $c) use (&$reportedContext) {
+            $reportedContext = $c;
+        }) implements HandlerInterface {
+            public function __construct(private $callback) {}
+            public function report(ErrorContext $context): void
+            {
+                ($this->callback)($context);
+            }
+        };
+        $tracker->addHandler($handler);
+
+        $tracker->addProcessor(static function (): array {
+            throw new RuntimeException('Processor failure');
+        });
+        $tracker->addProcessor(static fn(array $context): array => [...$context, 'recovered' => true]);
+
+        $tracker->warning('Still dispatched');
+
+        $this->assertNotNull($reportedContext);
+        $this->assertSame('Still dispatched', $reportedContext->message);
+        $this->assertTrue($reportedContext->requestData['context']['recovered'] ?? false);
+    }
+
+    public function testProcessorCanEnrichUserContext(): void
+    {
+        $tracker = new ErrorTracker($this->cache);
+
+        /** @var ErrorContext|null $reportedContext */
+        $reportedContext = null;
+        $handler = new class (function (ErrorContext $c) use (&$reportedContext) {
+            $reportedContext = $c;
+        }) implements HandlerInterface {
+            public function __construct(private $callback) {}
+            public function report(ErrorContext $context): void
+            {
+                ($this->callback)($context);
+            }
+        };
+        $tracker->addHandler($handler);
+
+        $tracker->addProcessor(static fn(array $context): array => [...$context, 'user' => 'processor_user']);
+
+        $tracker->warning('User from processor');
+
+        $this->assertNotNull($reportedContext);
+        $this->assertSame('processor_user', $reportedContext->userName);
+    }
 }
