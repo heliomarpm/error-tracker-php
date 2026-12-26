@@ -278,15 +278,17 @@ Grava logs estruturados em disco com rotação diária automática por severidad
 Por padrão, utiliza o template `filelog.tpl`, gerando cabeçalhos de diagnóstico limpos (tipo de erro, causa raiz encadeada, usuário, memória, hash e stack trace simplificado).
 
 * `notifySeverities`: Níveis gravados em disco (ex: `[Severity::CRITICAL, Severity::WARNING]`). Se omitido ou `null`, grava todas as severidades.
+* `maxFiles`: Quantidade máxima de arquivos diários mantidos por severidade (`0` = ilimitado, padrão). Arquivos `{$severity}_YYYYMMDD.log` mais antigos são removidos automaticamente.
 
 ```php
 use HeliomarPM\ErrorTracker\Handlers\FilelogHandler;
 use HeliomarPM\ErrorTracker\Severity;
 
-// Gravar apenas falhas críticas e avisos
+// Gravar apenas falhas críticas e avisos, mantendo os últimos 14 arquivos diários por severidade
 $handler = new FilelogHandler(
     logDirectory: __DIR__ . '/storage/logs',
-    notifySeverities: [Severity::CRITICAL, Severity::WARNING]
+    notifySeverities: [Severity::CRITICAL, Severity::WARNING],
+    maxFiles: 14
 );
 $tracker->addHandler($handler);
 ```

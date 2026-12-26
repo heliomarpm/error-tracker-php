@@ -11,6 +11,10 @@ final class FilelogHandler extends AbstractHandler
 {
   private string $logDirectory;
   private string $templatePath;
+  private int $maxFiles;
+
+  /** @var array<string, true> */
+  private array $prunedKeys = [];
 
   /** @var (callable(ErrorContext): string)|null */
   private $formatter = null;
@@ -20,17 +24,20 @@ final class FilelogHandler extends AbstractHandler
    * @param string|null $templateOrPath Caminho do arquivo de template ou string customizada.
    * @param array<Severity>|null $notifySeverities Níveis de severidade que gravam log (null grava todas).
    * @param (callable(ErrorContext): string)|null $formatter Callback customizado para formatação.
+   * @param int $maxFiles Quantidade máxima de arquivos diários mantidos por severidade (0 = ilimitado).
    */
   public function __construct(
       string $logDirectory,
       ?string $templateOrPath = null,
       ?array $notifySeverities = null,
-      ?callable $formatter = null
+      ?callable $formatter = null,
+      int $maxFiles = 0
   ) {
     parent::__construct($notifySeverities);
     $this->logDirectory = rtrim($logDirectory, '/\\');
     $this->templatePath = $templateOrPath ?? dirname(__DIR__) . '/Templates/filelog.tpl';
     $this->formatter = $formatter;
+    $this->maxFiles = max(0, $maxFiles);
 
     // Garante que o diretório de logs exista
     if (!is_dir($this->logDirectory)) {
@@ -51,6 +58,14 @@ final class FilelogHandler extends AbstractHandler
 
     // Salva preservando o UTF-8 natural do PHP com bloqueio exclusivo
     @file_put_contents($file, $logEntry . PHP_EOL, FILE_APPEND | LOCK_EX);
+
+    if ($this->maxFiles > 0) {
+      $pruneKey = $context->severity->name . '_' . date('Ymd');
+      if (!isset($this->prunedKeys[$pruneKey])) {
+        $this->pruneOldFiles($context->severity);
+        $this->prunedKeys[$pruneKey] = true;
+      }
+    }
   }
 
   /**
@@ -72,5 +87,33 @@ final class FilelogHandler extends AbstractHandler
   {
     $dateStr = $date ?? date('Ymd');
     return "{$this->logDirectory}/{$context->severity->name}_{$dateStr}.log";
+  }
+
+  /**
+   * Remove arquivos diários antigos da severidade informada, mantendo apenas os `$maxFiles` mais recentes.
+   */
+  private function pruneOldFiles(Severity $severity): void
+  {
+    $files = @glob("{$this->logDirectory}/{$severity->name}_*.log");
+    if ($files === false) {
+      return;
+    }
+
+    $pattern = '/^' . preg_quote($severity->name, '/') . '_\d{8}\.log$/';
+    $matchedFiles = array_values(array_filter(
+        $files,
+        static fn(string $path): bool => preg_match($pattern, basename($path)) === 1
+    ));
+
+    if (count($matchedFiles) <= $this->maxFiles) {
+      return;
+    }
+
+    sort($matchedFiles, SORT_STRING);
+
+    $filesToDelete = array_slice($matchedFiles, 0, count($matchedFiles) - $this->maxFiles);
+    foreach ($filesToDelete as $oldFile) {
+      @unlink($oldFile);
+    }
   }
 }

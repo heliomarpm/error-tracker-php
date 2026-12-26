@@ -278,15 +278,17 @@ Writes structured logs to disk with automatic daily rotation per severity and ex
 By default, it uses the `filelog.tpl` template, producing clean diagnostic headers (error type, chained root cause, user, memory usage, hash, and simplified stack trace).
 
 * `notifySeverities`: Severity levels persisted to disk (e.g., `[Severity::CRITICAL, Severity::WARNING]`). If omitted or `null`, all severities are logged.
+* `maxFiles`: Maximum number of daily log files retained per severity (`0` = unlimited, default). Older `{$severity}_YYYYMMDD.log` files are pruned automatically.
 
 ```php
 use HeliomarPM\ErrorTracker\Handlers\FilelogHandler;
 use HeliomarPM\ErrorTracker\Severity;
 
-// Persist only critical failures and warnings
+// Persist only critical failures and warnings, keeping the last 14 daily files per severity
 $handler = new FilelogHandler(
     logDirectory: __DIR__ . '/storage/logs',
-    notifySeverities: [Severity::CRITICAL, Severity::WARNING]
+    notifySeverities: [Severity::CRITICAL, Severity::WARNING],
+    maxFiles: 14
 );
 $tracker->addHandler($handler);
 ```

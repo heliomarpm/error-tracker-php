@@ -125,4 +125,70 @@ class FilelogHandlerTest extends TestCase
 
         $this->assertNotEmpty($handler->getLogFilename($context));
     }
+
+    public function testPrunesOldFilesBeyondMaxFilesLimit(): void
+    {
+        $dates = ['20260101', '20260102', '20260103', '20260104', '20260105'];
+        foreach ($dates as $date) {
+            file_put_contents("{$this->tempLogDir}/CRITICAL_{$date}.log", "old log {$date}\n");
+        }
+
+        $handler = new FilelogHandler(
+            logDirectory: $this->tempLogDir,
+            maxFiles: 3
+        );
+        $context = new ErrorContext(new Exception('Current failure'), [], Severity::CRITICAL);
+
+        $handler->report($context);
+
+        $this->assertFileDoesNotExist("{$this->tempLogDir}/CRITICAL_20260101.log");
+        $this->assertFileDoesNotExist("{$this->tempLogDir}/CRITICAL_20260102.log");
+        $this->assertFileDoesNotExist("{$this->tempLogDir}/CRITICAL_20260103.log");
+        $this->assertFileExists("{$this->tempLogDir}/CRITICAL_20260104.log");
+        $this->assertFileExists("{$this->tempLogDir}/CRITICAL_20260105.log");
+        $this->assertFileExists($handler->getLogFilename($context));
+    }
+
+    public function testMaxFilesZeroKeepsAllHistoricalFiles(): void
+    {
+        $dates = ['20260101', '20260102', '20260103', '20260104', '20260105'];
+        foreach ($dates as $date) {
+            file_put_contents("{$this->tempLogDir}/CRITICAL_{$date}.log", "old log {$date}\n");
+        }
+
+        $handler = new FilelogHandler(
+            logDirectory: $this->tempLogDir,
+            maxFiles: 0
+        );
+        $context = new ErrorContext(new Exception('Current failure'), [], Severity::CRITICAL);
+
+        $handler->report($context);
+
+        foreach ($dates as $date) {
+            $this->assertFileExists("{$this->tempLogDir}/CRITICAL_{$date}.log");
+        }
+        $this->assertFileExists($handler->getLogFilename($context));
+    }
+
+    public function testPruningOnlyAffectsMatchingSeverityAndDatePattern(): void
+    {
+        file_put_contents("{$this->tempLogDir}/CRITICAL_20260101.log", "old critical 1\n");
+        file_put_contents("{$this->tempLogDir}/CRITICAL_20260102.log", "old critical 2\n");
+        file_put_contents("{$this->tempLogDir}/CRITICAL_custom.log", "custom file\n");
+        file_put_contents("{$this->tempLogDir}/WARNING_20260101.log", "warning file\n");
+
+        $handler = new FilelogHandler(
+            logDirectory: $this->tempLogDir,
+            maxFiles: 2
+        );
+        $context = new ErrorContext(new Exception('Critical today'), [], Severity::CRITICAL);
+
+        $handler->report($context);
+
+        $this->assertFileDoesNotExist("{$this->tempLogDir}/CRITICAL_20260101.log");
+        $this->assertFileExists("{$this->tempLogDir}/CRITICAL_20260102.log");
+        $this->assertFileExists($handler->getLogFilename($context));
+        $this->assertFileExists("{$this->tempLogDir}/CRITICAL_custom.log");
+        $this->assertFileExists("{$this->tempLogDir}/WARNING_20260101.log");
+    }
 }
