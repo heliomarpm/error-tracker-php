@@ -340,7 +340,46 @@ $tracker->addHandler(new FilelogHandler(
 
 ---
 
-## 7. Criando um Handler Customizado
+## 7. PsrLoggerHandler (Ponte Monolog / Laravel / Symfony)
+
+Encaminha incidentes capturados (com payload sanitizado, hash, breadcrumbs e stack trace) para qualquer `Psr\Log\LoggerInterface` existente — ideal para integrar o ErrorTracker em aplicações Laravel ou Symfony que já utilizam Monolog.
+
+```php
+use HeliomarPM\ErrorTracker\Handlers\PsrLoggerHandler;
+use HeliomarPM\ErrorTracker\Severity;
+
+$tracker->addHandler(new PsrLoggerHandler(
+    logger: $monologLogger,
+    notifySeverities: [Severity::WARNING, Severity::CRITICAL],
+    includePayload: true,
+    includeBreadcrumbs: true
+));
+```
+
+---
+
+## 8. InMemoryHandler (Testes Automatizados)
+
+Armazena instâncias de `ErrorContext` em memória para facilitar asserções em testes unitários ou de integração sem depender de disco ou rede.
+
+```php
+use HeliomarPM\ErrorTracker\Handlers\InMemoryHandler;
+use HeliomarPM\ErrorTracker\Severity;
+
+$memory = new InMemoryHandler();
+$tracker->addHandler($memory);
+
+// Execute o código da aplicação...
+
+assert($memory->count() === 1);
+assert($memory->hasRecordWithMessage('Pagamento recusado', Severity::CRITICAL));
+$ultimo = $memory->getLastRecord();
+$memory->clear();
+```
+
+---
+
+## 9. Criando um Handler Customizado
 
 Implemente `HandlerInterface` (ou estenda `HeliomarPM\ErrorTracker\Handlers\AbstractHandler` para reutilizar o filtro `shouldReport()` e o motor de templates `renderer()`):
 

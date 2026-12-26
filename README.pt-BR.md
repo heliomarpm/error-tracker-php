@@ -163,6 +163,8 @@ $tracker->register();
 | **`EmailHandler`** | SMTP (SSL/TLS) / `mail()` | HTML responsivo, texto puro e `multipart/alternative` | [Detalhes](docs/HANDLERS.pt-BR.md#4-emailhandler) |
 | **`FilelogHandler`** | Disco local | Rotação diária por severidade com `LOCK_EX`, `maxFiles` e `extension` | [Detalhes](docs/HANDLERS.pt-BR.md#5-fileloghandler) |
 | **`StreamHandler`** | `stderr` / `stdout` / arquivo | NDJSON em linha única via `JsonFormatter` para Docker, K8s e Loki | [Detalhes](docs/HANDLERS.pt-BR.md#6-streamhandler--jsonformatter-docker--kubernetes--ndjson) |
+| **`PsrLoggerHandler`** | Qualquer Logger PSR-3 | Ponte para Monolog, Laravel e Symfony | [Detalhes](docs/HANDLERS.pt-BR.md#7-psrloggerhandler-ponte-monolog--laravel--symfony) |
+| **`InMemoryHandler`** | Memória | Captura sem I/O para testes automatizados e previews | [Detalhes](docs/HANDLERS.pt-BR.md#8-inmemoryhandler-testes-automatizados) |
 
 ---
 
@@ -226,6 +228,7 @@ $processors = $tracker->getProcessors();
 $tracker->addBreadcrumb('Etapa concluída', 'flow');
 $breadcrumbs = $tracker->getBreadcrumbs();
 $tracker->clearBreadcrumbs();
+$tracker->reset(); // Limpa breadcrumbs e reseta processors/handlers (Swoole, RoadRunner, FrankenPHP)
 $tracker->addHandler($handler);
 $tracker->onCritical(fn() => header('Location: /500.php'));
 $tracker->register();

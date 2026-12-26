@@ -36,4 +36,9 @@ final class RequestIdProcessor
 
         return $context;
     }
+
+    public function reset(): void
+    {
+        $this->generatedId = null;
+    }
 }

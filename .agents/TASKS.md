@@ -1,7 +1,7 @@
 # Tarefas do Projeto: HeliomarPM ErrorTracker
 
 > **Meta:** Estabilização de código, modernização para PHP 8.2+, suíte de testes, Handlers desacoplados com templates externos, identidade visual, demo para Vercel e evolução inspirada no ecossistema PHP (PSR-3, retenção, breadcrumbs, README global)\
-> **Status:** em andamento | **Progresso:** 39/40 (97%) | **WIP:** 0/2 | **Atualizado em:** 2026-12-26
+> **Status:** concluído | **Progresso:** 40/40 (100%) | **WIP:** 0/2 | **Atualizado em:** 2026-12-26
 
 ## Em progresso
 
@@ -13,15 +13,20 @@
 
 ## Backlog
 
-- [ ] **T-039 · P2 · `InMemoryHandler` (testes), `reset()` para workers longos e ponte PSR-3/Monolog**
-  - Origem: `feature`
-  - Arquivos: `src/Handlers/InMemoryHandler.php`, `src/Handlers/PsrLoggerHandler.php`, [ErrorTracker.php](../src/ErrorTracker.php)
-  - DoD:
-    - [ ] Criar `InMemoryHandler` para facilitar testes de consumidores da biblioteca
-    - [ ] Adicionar `ErrorTracker::reset(): void` para limpar estado/buffers entre jobs em Swoole, RoadRunner, FrankenPHP e workers CLI
-    - [ ] Criar `PsrLoggerHandler` para encaminhar incidentes a qualquer `Psr\Log\LoggerInterface` (ex: Monolog no Laravel/Symfony)
+(nenhuma)
 
 ## Concluídas recentemente
+
+- [x] **T-039 · P2 · `InMemoryHandler` (testes), `reset()` para workers longos e ponte PSR-3/Monolog** (2026-12-26)
+  - Origem: `feature`
+  - Arquivos: [InMemoryHandler.php](../src/Handlers/InMemoryHandler.php), [PsrLoggerHandler.php](../src/Handlers/PsrLoggerHandler.php), [ErrorTracker.php](../src/ErrorTracker.php), [RequestIdProcessor.php](../src/Processors/RequestIdProcessor.php), [InMemoryHandlerTest.php](../tests/Unit/InMemoryHandlerTest.php), [PsrLoggerHandlerTest.php](../tests/Unit/PsrLoggerHandlerTest.php), [ErrorTrackerTest.php](../tests/Unit/ErrorTrackerTest.php), [HANDLERS.md](../docs/HANDLERS.md), [HANDLERS.pt-BR.md](../docs/HANDLERS.pt-BR.md), [README.md](../README.md), [README.pt-BR.md](../README.pt-BR.md), [api.php](../demo/api.php)
+  - Evidência: 140 testes e 668 asserções aprovados no PHPUnit (100%), PHPStan nível 8 com 0 erros (`21/21`), Pint aprovado, `php -l` sem erros nos 8 arquivos
+  - DoD:
+    - [x] Criar `InMemoryHandler` para facilitar testes de consumidores da biblioteca e previews (substituiu o handler anônimo em `demo/api.php`)
+    - [x] Adicionar `ErrorTracker::reset(): void` e `RequestIdProcessor::reset(): void` para limpar estado/buffers entre jobs em Swoole, RoadRunner, FrankenPHP e workers CLI
+    - [x] Criar `PsrLoggerHandler` para encaminhar incidentes a qualquer `Psr\Log\LoggerInterface` (ex: Monolog no Laravel/Symfony)
+    - [x] Cobrir com 5 novos testes unitários (`InMemoryHandlerTest`, `PsrLoggerHandlerTest`, `ErrorTrackerTest`)
+    - [x] Documentar em `HANDLERS.md`, `HANDLERS.pt-BR.md`, `README.md` e `README.pt-BR.md`
 
 - [x] **T-038 · P2 · `JsonFormatter`, `StreamHandler` e `extension` no `FilelogHandler`** (2026-12-26)
   - Origem: `feature`

@@ -11,6 +11,7 @@ use HeliomarPM\ErrorTracker\Handlers\DatabaseHandler;
 use HeliomarPM\ErrorTracker\Handlers\EmailHandler;
 use HeliomarPM\ErrorTracker\Handlers\FilelogHandler;
 use HeliomarPM\ErrorTracker\Handlers\GitHubIssueHandler;
+use HeliomarPM\ErrorTracker\Handlers\InMemoryHandler;
 use HeliomarPM\ErrorTracker\Handlers\WebhookHandler;
 use HeliomarPM\ErrorTracker\Processors\RequestIdProcessor;
 use HeliomarPM\ErrorTracker\Severity;
@@ -92,16 +93,7 @@ $memoryCache = new class () implements CacheInterface {
 // --------------------------------------------------------------------------
 // Handler em memória para capturar contexto sem persistência física
 // --------------------------------------------------------------------------
-$capturedContext = null;
-$captureHandler = new class (function (ErrorContext $context) use (&$capturedContext) {
-    $capturedContext = $context;
-}) implements HandlerInterface {
-    public function __construct(private $callback) {}
-    public function report(ErrorContext $context): void
-    {
-        ($this->callback)($context);
-    }
-};
+$captureHandler = new InMemoryHandler();
 
 // Proteção contra DoS de memória: limita payload a 64 KB
 $contentLength = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
@@ -204,6 +196,8 @@ try {
             $tracker->handleException($fakeException);
         }
 
+        $capturedContext = $captureHandler->getLastRecord();
+
         echo json_encode([
             'status' => 'success',
             'action' => 'test_flood',
@@ -268,6 +262,8 @@ try {
     } else {
         $tracker->info('Consulta de catálogo executada.');
     }
+
+    $capturedContext = $captureHandler->getLastRecord();
 
     if ($capturedContext === null) {
         $capturedContext = new ErrorContext(

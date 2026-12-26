@@ -445,6 +445,42 @@ final class ErrorTracker implements LoggerInterface
   }
 
   /**
+   * Reseta o estado transitório do rastreador entre ciclos/jobs em workers longos (Swoole, RoadRunner, FrankenPHP).
+   *
+   * Limpa breadcrumbs em memória e invoca `reset()` nos processors e handlers que suportarem o método.
+   *
+   * @return void
+   *
+   * ```php
+   * $tracker->reset();
+   * ```
+   */
+  public function reset(): void
+  {
+    $this->breadcrumbs = [];
+
+    foreach ($this->processors as $processor) {
+      if (is_object($processor) && method_exists($processor, 'reset')) {
+        try {
+          $processor->reset();
+        } catch (Throwable) {
+          // Absorve falhas no reset de processors customizados
+        }
+      }
+    }
+
+    foreach ($this->handlers as $handler) {
+      if (method_exists($handler, 'reset')) {
+        try {
+          $handler->reset();
+        } catch (Throwable) {
+          // Absorve falhas no reset de handlers customizados
+        }
+      }
+    }
+  }
+
+  /**
    * Adiciona um canal de reporte (ex: Banco de Dados, E-mail, GitHub).
    *
    * @param HandlerInterface $handler Tratador a registrar.

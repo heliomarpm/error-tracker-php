@@ -8,6 +8,8 @@ use HeliomarPM\ErrorTracker\Cache\FileCache;
 use HeliomarPM\ErrorTracker\Contracts\HandlerInterface;
 use HeliomarPM\ErrorTracker\ErrorContext;
 use HeliomarPM\ErrorTracker\ErrorTracker;
+use HeliomarPM\ErrorTracker\Handlers\InMemoryHandler;
+use HeliomarPM\ErrorTracker\Processors\RequestIdProcessor;
 use HeliomarPM\ErrorTracker\Severity;
 use PDOException;
 use PHPUnit\Framework\TestCase;
@@ -885,5 +887,44 @@ final class ErrorTrackerTest extends TestCase
         $this->assertCount(2, $events[0]->breadcrumbs);
         $this->assertSame('Loaded cart', $events[0]->breadcrumbs[0]['message']);
         $this->assertSame('Coupon applied', $events[0]->breadcrumbs[1]['message']);
+    }
+
+    public function testResetClearsBreadcrumbsAndResetsProcessorsAndHandlers(): void
+    {
+        $prevHeader = $_SERVER['HTTP_X_REQUEST_ID'] ?? null;
+        unset($_SERVER['HTTP_X_REQUEST_ID']);
+
+        try {
+            $tracker = ErrorTracker::create(cache: $this->cache);
+            $memoryHandler = new InMemoryHandler();
+            $tracker->addHandler($memoryHandler);
+            $tracker->addProcessor(new RequestIdProcessor());
+
+            $tracker->addBreadcrumb('Job 1 started', 'queue');
+            $tracker->warning('Job 1 warning');
+
+            $firstRecord = $memoryHandler->getLastRecord();
+            $this->assertNotNull($firstRecord);
+            $firstRequestId = $firstRecord->requestData['context']['request_id'] ?? null;
+            $this->assertIsString($firstRequestId);
+            $this->assertCount(1, $tracker->getBreadcrumbs());
+            $this->assertSame(1, $memoryHandler->count());
+
+            $tracker->reset();
+
+            $this->assertSame([], $tracker->getBreadcrumbs());
+            $this->assertSame(0, $memoryHandler->count());
+
+            $tracker->warning('Job 2 warning');
+            $secondRecord = $memoryHandler->getLastRecord();
+            $this->assertNotNull($secondRecord);
+            $secondRequestId = $secondRecord->requestData['context']['request_id'] ?? null;
+            $this->assertIsString($secondRequestId);
+            $this->assertNotSame($firstRequestId, $secondRequestId);
+        } finally {
+            if ($prevHeader !== null) {
+                $_SERVER['HTTP_X_REQUEST_ID'] = $prevHeader;
+            }
+        }
     }
 }
