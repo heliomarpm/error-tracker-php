@@ -13,6 +13,7 @@ use PDOException;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
 use RuntimeException;
+use stdClass;
 
 final class ErrorTrackerTest extends TestCase
 {
@@ -611,5 +612,114 @@ final class ErrorTrackerTest extends TestCase
         } finally {
             unset($_POST['password']);
         }
+    }
+
+    public function testInterpolatesPsr3PlaceholdersInLogMessage(): void
+    {
+        $tracker = new ErrorTracker($this->cache);
+
+        /** @var ErrorContext|null $reportedContext */
+        $reportedContext = null;
+        $handler = new class (function (ErrorContext $c) use (&$reportedContext) {
+            $reportedContext = $c;
+        }) implements HandlerInterface {
+            public function __construct(private $callback) {}
+            public function report(ErrorContext $context): void
+            {
+                ($this->callback)($context);
+            }
+        };
+        $tracker->addHandler($handler);
+
+        $stringable = new class () {
+            public function __toString(): string
+            {
+                return 'Order#99';
+            }
+        };
+
+        $tracker->info(
+            'User {username} placed {order_id} total {amount} active={active} disabled={disabled} ref={obj} missing={missing} arr={arr} std={std} nil={nil}',
+            [
+                'username' => 'ana',
+                'order_id' => 1042,
+                'amount' => 49.9,
+                'active' => true,
+                'disabled' => false,
+                'obj' => $stringable,
+                'arr' => ['a', 'b'],
+                'std' => new stdClass(),
+                'nil' => null,
+            ]
+        );
+
+        $this->assertNotNull($reportedContext);
+        $this->assertSame(
+            'User ana placed 1042 total 49.9 active=true disabled=false ref=Order#99 missing={missing} arr={arr} std={std} nil={nil}',
+            $reportedContext->message
+        );
+    }
+
+    public function testInterpolatesPsr3PlaceholdersWithoutDoubleReplacement(): void
+    {
+        $tracker = new ErrorTracker($this->cache);
+
+        /** @var ErrorContext|null $reportedContext */
+        $reportedContext = null;
+        $handler = new class (function (ErrorContext $c) use (&$reportedContext) {
+            $reportedContext = $c;
+        }) implements HandlerInterface {
+            public function __construct(private $callback) {}
+            public function report(ErrorContext $context): void
+            {
+                ($this->callback)($context);
+            }
+        };
+        $tracker->addHandler($handler);
+
+        $tracker->info('{a} {b}', [
+            'a' => '{b}',
+            'b' => 'X',
+        ]);
+
+        $this->assertNotNull($reportedContext);
+        $this->assertSame('{b} X', $reportedContext->message);
+    }
+
+    public function testSanitizesSensitiveContextValuesDuringPsr3Interpolation(): void
+    {
+        $tracker = ErrorTracker::create(cache: $this->cache, sanitize: true);
+
+        /** @var ErrorContext|null $reportedContext */
+        $reportedContext = null;
+        $handler = new class (function (ErrorContext $c) use (&$reportedContext) {
+            $reportedContext = $c;
+        }) implements HandlerInterface {
+            public function __construct(private $callback) {}
+            public function report(ErrorContext $context): void
+            {
+                ($this->callback)($context);
+            }
+        };
+        $tracker->addHandler($handler);
+
+        $tracker->warning('Login {password} email={email} cpf={cpf}', [
+            'password' => 'MinhaSenha123',
+            'email' => 'ana.silva@example.com',
+            'cpf' => '123.456.789-10',
+        ]);
+
+        $this->assertNotNull($reportedContext);
+        $this->assertSame('Login ******** email=ana******@example.com cpf=***.***.789-10', $reportedContext->message);
+
+        // Quando sanitize: false, mantém os valores originais na interpolação
+        $tracker->parameters(sanitize: false);
+        $tracker->warning('Raw {password} email={email} cpf={cpf}', [
+            'password' => 'MinhaSenha123',
+            'email' => 'ana.silva@example.com',
+            'cpf' => '123.456.789-10',
+        ]);
+
+        $this->assertSame('Raw MinhaSenha123 email=ana.silva@example.com cpf=123.456.789-10', $reportedContext->message);
     }
 }

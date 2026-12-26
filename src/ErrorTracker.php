@@ -459,7 +459,42 @@ final class ErrorTracker implements LoggerInterface
       return;
     }
 
-    $this->captureMessage((string)$message, $severity, $context);
+    $interpolatedMessage = $this->interpolateMessage((string)$message, $context);
+    $this->captureMessage($interpolatedMessage, $severity, $context);
+  }
+
+  /**
+   * Interpola placeholders PSR-3 (`{chave}`) usando valores sanitizados do contexto.
+   *
+   * @param array<string, mixed> $context
+   */
+  private function interpolateMessage(string $message, array $context): string
+  {
+    if ($context === [] || !str_contains($message, '{')) {
+      return $message;
+    }
+
+    $sanitizedContext = $this->sanitizer->sanitize($context);
+    $replace = [];
+
+    foreach ($sanitizedContext as $key => $val) {
+      $placeholder = '{' . $key . '}';
+
+      if (is_bool($val)) {
+        $replace[$placeholder] = $val ? 'true' : 'false';
+      } elseif (is_int($val) || is_float($val) || is_string($val)) {
+        $replace[$placeholder] = (string)$val;
+      } elseif ($val instanceof Stringable) {
+        $stringVal = (string)$val;
+        if ($this->sanitizer->isEnabled()) {
+          $sanitized = $this->sanitizer->sanitize([(string)$key => $stringVal])[(string)$key];
+          $stringVal = is_string($sanitized) ? $sanitized : $stringVal;
+        }
+        $replace[$placeholder] = $stringVal;
+      }
+    }
+
+    return $replace === [] ? $message : strtr($message, $replace);
   }
 
   /**
