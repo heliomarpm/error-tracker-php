@@ -128,24 +128,114 @@ $tracker->addHandler($handler);
 
 ## 3. GitHubIssueHandler
 
-Abre issues automaticamente no repositório GitHub da equipe com títulos formatados, tags de severidade e detalhes recolhíveis em Markdown.
+Abre issues automaticamente no repositório GitHub da equipe com títulos formatados, tags de severidade (`bug`, `automated-report`, `severity:critical` / `severity:warning`), payload sanitizado e stack trace recolhível em Markdown.
 
+### Como Obter o Token de Acesso (PAT)
+
+1. **Recomendado (Fine-grained Personal Access Token):**
+   * Acesse **GitHub > Settings > Developer Settings > Personal Access Tokens > [Fine-grained tokens](https://github.com/settings/tokens?type=beta)**.
+   * Defina um nome amigável (ex: `ErrorTracker - MeuApp Produção`) e selecione o repositório de destino.
+   * Em **Repository permissions**, configure **Issues:** `Read and write`.
+   * Clique em **Generate token** e guarde o valor gerado (iniciado em `github_pat_...`).
+
+2. **Alternativo (Tokens Classic):**
+   * Acesse **Personal access tokens > [Tokens (classic)](https://github.com/settings/tokens)** e selecione o escopo **`repo`** (privados) ou **`public_repo`** (públicos).
+
+> [!CAUTION]
+> **Segurança:** Nunca comite tokens no código-fonte! Carregue-os sempre de variáveis de ambiente (`$_ENV['GITHUB_TOKEN']` ou `getenv('GITHUB_TOKEN')`) ou do gerenciador de segredos da sua hospedagem.
+
+### Parâmetros de Configuração
+
+| Parâmetro | Tipo | Padrão | Descrição |
+| :--- | :--- | :--- | :--- |
+| `token` | `string` | *(obrigatório)* | Personal Access Token (PAT) do GitHub com permissão de escrita em issues. |
+| `repository` | `string` | *(obrigatório)* | Repositório no formato `usuario/repo` ou `organizacao/repo`. |
+| `application` | `string` | `'ErrorTracker'` | Nome amigável do serviço ou ambiente para o prefixo do título da issue. |
+| `notifySeverities` | `?array<Severity>` | `[CRITICAL, WARNING]` | Níveis que disparam abertura de issue. Se `null`, notifica todas. |
+| `timeoutSeconds` | `int` | `3` | Timeout em segundos da requisição HTTP cURL (não bloqueia a resposta do usuário). |
+| `deduplicateOpenIssues` | `bool` | `true` | Se `true`, busca issue aberta com o mesmo hash e insere comentário de reincidência. |
+| `bodyFormatter` | `?callable` | `null` | Closure customizada `callable(ErrorContext $context): string` para formatar o corpo em Markdown. |
+| `bodyTemplateOrPath` | `?string` | `null` | Caminho de arquivo ou string de template customizado para o corpo da issue. |
+| `commentTemplateOrPath` | `?string` | `null` | Caminho de arquivo ou string de template customizado para o comentário de reincidência. |
+
+### Exemplo A: Configuração Essencial para Produção
 ```php
 use HeliomarPM\ErrorTracker\Handlers\GitHubIssueHandler;
 use HeliomarPM\ErrorTracker\Severity;
 
-$handler = new GitHubIssueHandler(
-    token: 'github_pat_...',
-    repository: 'heliomarpm/meu-projeto',
-    application: 'MeuApp Produção',
-    notifySeverities: [Severity::CRITICAL, Severity::WARNING], // padrão: [CRITICAL, WARNING]
+$github = new GitHubIssueHandler(
+    token: $_ENV['GITHUB_TOKEN'],
+    repository: 'minha-empresa/meu-sistema',
+    application: 'Checkout API (Prod)',
+    notifySeverities: [Severity::CRITICAL, Severity::WARNING],
     timeoutSeconds: 3,
-    deduplicateOpenIssues: true, // Adiciona comentário na issue aberta em vez de duplicar
-    bodyTemplateOrPath: __DIR__ . '/templates/custom_issue_body.tpl', // Opcional (padrão: github_issue_body.tpl)
-    commentTemplateOrPath: __DIR__ . '/templates/custom_issue_comment.tpl' // Opcional (padrão: github_issue_comment.tpl)
+    deduplicateOpenIssues: true
 );
 
-$tracker->addHandler($handler);
+$tracker->addHandler($github);
+```
+
+### Exemplo B: Apenas Falhas Críticas (Zero Ruído no Backlog)
+```php
+$github = new GitHubIssueHandler(
+    token: $_ENV['GITHUB_TOKEN'],
+    repository: 'minha-empresa/meu-sistema',
+    notifySeverities: [Severity::CRITICAL] // Ignora Warnings, Notices e Deprecations
+);
+```
+
+### Exemplo C: Deduplicação Inteligente com Reincidência Automática
+Com `deduplicateOpenIssues: true` (ativado por padrão):
+1. **Primeira Ocorrência:** O handler cria uma nova issue com o hash exclusivo do erro no rodapé (`*ID do Erro: eba887...*`).
+2. **Ocorrências Seguintes:** Enquanto a issue permanecer **aberta**, novas falhas idênticas não geram spam de issues. O ErrorTracker insere um comentário de reincidência com timestamp:
+   ```markdown
+   🔄 **Reincidência Detectada** em 2026-10-25 17:30:00
+
+   O incidente voltou a ser interceptado pela aplicação.
+   - **Severidade:** `CRITICAL`
+   - **Mensagem:** `SQLSTATE[HY000] [2002] Connection refused`
+   - **Arquivo:** `src/Database/Connection.php:28`
+   - **Hash ID:** `eba8872610b3e3188d4da1c5c714cdcf`
+   ```
+3. **Resolução:** Quando o time fecha a issue no GitHub, caso o bug volte a acontecer no futuro, uma nova issue é aberta normalmente.
+
+### Exemplo D: Markdown Customizado via `bodyFormatter`
+```php
+use HeliomarPM\ErrorTracker\ErrorContext;
+use HeliomarPM\ErrorTracker\Handlers\GitHubIssueHandler;
+
+$github = new GitHubIssueHandler(
+    token: $_ENV['GITHUB_TOKEN'],
+    repository: 'minha-empresa/meu-sistema',
+    application: 'API Vendas',
+    bodyFormatter: function (ErrorContext $context): string {
+        return <<<MARKDOWN
+        ### 🚨 Incidente Detectado em {$context->serverName}
+
+        - **Mensagem:** `{$context->message}`
+        - **Origem:** `{$context->relativeFile}:{$context->line}`
+        - **Rota:** `{$context->requestMethod} {$context->requestUri}`
+        - **Usuário:** {$context->userName}
+        - **Hash:** `{$context->hash}`
+
+        #### 📋 Checklist de Investigação
+        - [ ] Validar logs no Grafana/Loki
+        - [ ] Reproduzir o payload em ambiente local
+        - [ ] Criar Pull Request com teste de regressão
+
+        #### 🔍 Rastreamento Técnico
+        <details>
+        <summary>Expandir Stack Trace</summary>
+
+        ```php
+        {$context->trace}
+        ```
+        </details>
+
+        /cc @time-sustentacao @tech-lead
+        MARKDOWN;
+    }
+);
 ```
 
 ---

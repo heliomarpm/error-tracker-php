@@ -1,6 +1,6 @@
 {
   "name": "heliomarpm/error-tracker",
-  "description": "Biblioteca PHP para rastreamento, diagnóstico e alerta de incidentes. Compatível com PSR-3, com sanitização de dados sensíveis, proteção anti-flood via PSR-16 e despacho para múltiplos canais (ChatOps, GitHub, Banco de Dados e E-mail).",
+  "description": "Lightweight PHP library for error tracking, diagnostics, and incident alerting. PSR-3 compatible, with built-in PII/credential sanitization, PSR-16 anti-flood deduplication, and multi-channel handlers (Database, Slack/Discord/Teams, GitHub Issues, SMTP Email, and File).",
   "type": "library",
   "license": "MIT",
   "authors": [
