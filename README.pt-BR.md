@@ -284,7 +284,7 @@ Contribuições são bem-vindas, e de diversas formas:
 - 🧾 Melhorar a documentação
 - 📢 Compartilhar o projeto
 
-_Quem já contribuiu_
+_Obrigado a todos que já contribuíram:_
 
 [![Contribuidores](https://contrib.rocks/image?repo=heliomarpm/error-tracker-php)](https://github.com/heliomarpm/error-tracker-php/graphs/contributors)
 
@@ -299,7 +299,7 @@ Se o `ErrorTracker` ajudar seu projeto, considere apoiar o desenvolvimento:
 
 ## 📝 Licença
 
-Distribuído sob a licença [MIT](https://github.com/heliomarpm/error-tracker-php/blob/main/LICENSE) © [Heliomar P. Marques](https://github.com/heliomarpm). [🔝](#top)
+Distribuído sob a [Licença MIT](https://github.com/heliomarpm/error-tracker-php/blob/main/LICENSE) © [Heliomar P. Marques](https://github.com/heliomarpm). [🔝](#top)
 
 ---
 <!-- Sponsor badges -->

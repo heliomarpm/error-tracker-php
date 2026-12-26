@@ -285,13 +285,13 @@ Contributions are welcome, in various ways:
 - 🧾 Improve the documentation
 - 📢 Share the project
 
-_Who has already contributed_
+_Thanks to everyone who has already contributed:_
 
 [![Contributors](https://contrib.rocks/image?repo=heliomarpm/error-tracker-php)](https://github.com/heliomarpm/error-tracker-php/graphs/contributors)
 
 ### Support the Project
 
-If ErrorTracker helps you, consider supporting its development:
+If `ErrorTracker` helps you, consider supporting its development:
 
 [![GitHub Sponsors][url-github-sponsors-badge]][url-github-sponsors]
 [![PayPal][url-paypal-badge]][url-paypal]
@@ -300,7 +300,7 @@ If ErrorTracker helps you, consider supporting its development:
 
 ## 📝 License
 
-Released under the [MIT License](https://github.com/heliomarpm/error-tracker-php/blob/main/LICENSE) © [Heliomar P. Marques](https://github.com/heliomarpm). [🔝](#top)
+Distributed under the [MIT License](https://github.com/heliomarpm/error-tracker-php/blob/main/LICENSE) © [Heliomar P. Marques](https://github.com/heliomarpm). [🔝](#top)
 
 ---
 <!-- Sponsor badges -->
