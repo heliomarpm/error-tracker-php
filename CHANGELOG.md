@@ -5,6 +5,19 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 
+# [1.5.0](https://github.com/heliomarpm/error-tracker-php/compare/v1.4.0...v1.5.0) (2026-12-26)
+
+
+### Features
+
+* **filelog:** ✨ limitar retenção de logs diários ([71bd308](https://github.com/heliomarpm/error-tracker-php/commit/71bd3083c7595b24b1c8bf92021295b6e528fcb9))
+* **handlers:** ✨ adicionar InMemoryHandler, PsrLoggerHandler e reset ([304939e](https://github.com/heliomarpm/error-tracker-php/commit/304939edaeb5e038cb4885025611b0889ccdaa16))
+* **handlers:** ✨ adicionar JsonFormatter e StreamHandler ([7f3a5f1](https://github.com/heliomarpm/error-tracker-php/commit/7f3a5f14bc14bf1ab871aca47de6ecca3e9d3ed3))
+* **log:** ✨ interpolar placeholders PSR-3 ([ae8c87b](https://github.com/heliomarpm/error-tracker-php/commit/ae8c87be18dc477da26d33ec9c5e30f708599e3e))
+* **sanitizer:** ✨ mascarar objetos e segredos ([08e7345](https://github.com/heliomarpm/error-tracker-php/commit/08e7345fc9e10264e2bbb30a063629e9b66f482e))
+* **tracker:** ✨ adicionar breadcrumbs e buffer condicional ([6ad4d34](https://github.com/heliomarpm/error-tracker-php/commit/6ad4d34ad76f582a42a46a37d474e7cf26a096be))
+* **tracker:** ✨ adicionar suporte a processors ([d66f824](https://github.com/heliomarpm/error-tracker-php/commit/d66f824186d6018a18aa8c1047e3b0a26543710a))
+
 # [1.4.0](https://github.com/heliomarpm/error-tracker-php/compare/v1.3.0...v1.4.0) (2026-11-21)
 
 
