@@ -278,7 +278,8 @@ Grava logs estruturados em disco com rotação diária automática por severidad
 Por padrão, utiliza o template `filelog.tpl`, gerando cabeçalhos de diagnóstico limpos (tipo de erro, causa raiz encadeada, usuário, memória, hash e stack trace simplificado).
 
 * `notifySeverities`: Níveis gravados em disco (ex: `[Severity::CRITICAL, Severity::WARNING]`). Se omitido ou `null`, grava todas as severidades.
-* `maxFiles`: Quantidade máxima de arquivos diários mantidos por severidade (`0` = ilimitado, padrão). Arquivos `{$severity}_YYYYMMDD.log` mais antigos são removidos automaticamente.
+* `maxFiles`: Quantidade máxima de arquivos diários mantidos por severidade (`0` = ilimitado, padrão). Arquivos `{$severity}_YYYYMMDD.{$extension}` mais antigos são removidos automaticamente.
+* `extension`: Extensão dos arquivos rotacionados (padrão: `'log'`; use `'jsonl'` com `JsonFormatter` para NDJSON).
 
 ```php
 use HeliomarPM\ErrorTracker\Handlers\FilelogHandler;
@@ -303,7 +304,43 @@ $handler = new FilelogHandler(
 
 ---
 
-## 6. Criando um Handler Customizado
+## 6. StreamHandler & JsonFormatter (Docker / Kubernetes / NDJSON)
+
+Envia JSON estruturado em linha única (NDJSON / JSON Lines) para qualquer stream PHP (`php://stderr`, `php://stdout`, resource aberto) ou arquivo único (ex.: `storage/logs/errors.jsonl`) — ideal para Docker, Kubernetes, CloudWatch, Grafana Loki e Datadog.
+
+```php
+use HeliomarPM\ErrorTracker\Formatters\JsonFormatter;
+use HeliomarPM\ErrorTracker\Handlers\StreamHandler;
+use HeliomarPM\ErrorTracker\Severity;
+
+$tracker->addHandler(new StreamHandler(
+    stream: 'php://stderr',
+    notifySeverities: [Severity::WARNING, Severity::CRITICAL],
+    formatter: new JsonFormatter(
+        includeTrace: true,
+        includePayload: true,
+        includeBreadcrumbs: true
+    )
+));
+```
+
+Você também pode combinar `JsonFormatter` com `FilelogHandler` usando `extension: 'jsonl'` para arquivos NDJSON rotacionados por dia:
+
+```php
+use HeliomarPM\ErrorTracker\Formatters\JsonFormatter;
+use HeliomarPM\ErrorTracker\Handlers\FilelogHandler;
+
+$tracker->addHandler(new FilelogHandler(
+    logDirectory: __DIR__ . '/storage/logs',
+    formatter: new JsonFormatter(),
+    maxFiles: 14,
+    extension: 'jsonl'
+));
+```
+
+---
+
+## 7. Criando um Handler Customizado
 
 Implemente `HandlerInterface` (ou estenda `HeliomarPM\ErrorTracker\Handlers\AbstractHandler` para reutilizar o filtro `shouldReport()` e o motor de templates `renderer()`):
 

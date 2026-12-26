@@ -69,8 +69,9 @@ Já usa **Monolog** ou cogita **Sentry**? O ErrorTracker preenche a lacuna para 
 ## ✨ Principais Recursos
 
 - **Captura Global no Runtime:** Intercepta `Exceptions`, `Fatal Errors`, `Warnings`, `Notices` e `Deprecations` automaticamente.
-- **Sanitização Inteligente (Padrão):** Mascara senhas, tokens, DSNs, URIs de conexão, e-mails, CPFs e cartões de crédito em `$_POST`, `$_SERVER`, `context`, mensagens e stack traces. Pode ser desativada com `sanitize: false`.
+- **Sanitização Inteligente (Padrão):** Mascara senhas, tokens, DSNs, URIs de conexão, e-mails, CPFs e cartões de crédito em `$_POST`, `$_SERVER`, `context`, objetos (`stdClass`, DTOs, `JsonSerializable`, referências circulares), `#[SensitiveParameter]` (PHP 8.2+), mensagens e stack traces. Pode ser desativada com `sanitize: false`.
 - **Anti-Flood (PSR-16):** Usa [`FileCache`](src/Cache/FileCache.php) nativo (ou Redis/Memcached) para silenciar alertas duplicados dentro da janela de TTL.
+- **Breadcrumbs e Buffer Condicional (`FingersCrossed`):** Registre eventos intermediários sanitizados com `addBreadcrumb()` ou ative `bufferLowSeverity: true` para acumular logs `INFO`/`NOTICE` em memória e anexá-los apenas quando ocorrer `WARNING` ou `CRITICAL`.
 - **Rota de Fuga (`onCritical`):** Permite registrar um *callback* para falhas críticas (ex.: redirecionar para página 500 amigável ou retornar Problem Details JSON).
 - **Templates Externos:** Templates desacoplados em [`src/Templates/`](src/Templates/) para e-mails HTML/texto, logs em arquivo e issues do GitHub. Consulte o [Guia de Templates](docs/TEMPLATES.md).
 - **Compatibilidade PSR-3:** Implementa `Psr\Log\LoggerInterface` para injeção de dependência em qualquer framework moderno.
@@ -160,7 +161,8 @@ $tracker->register();
 | **`WebhookHandler`** | Slack, Discord, Teams, HTTP | Cards/embeds estruturados para ChatOps | [Detalhes](docs/HANDLERS.pt-BR.md#2-webhookhandler-slack--discord--teams--genérico) |
 | **`GitHubIssueHandler`** | GitHub Issues API | Labels automáticas, trace recolhível e comentários de reincidência | [Detalhes](docs/HANDLERS.pt-BR.md#3-githubissuehandler) |
 | **`EmailHandler`** | SMTP (SSL/TLS) / `mail()` | HTML responsivo, texto puro e `multipart/alternative` | [Detalhes](docs/HANDLERS.pt-BR.md#4-emailhandler) |
-| **`FilelogHandler`** | Disco local | Rotação diária por severidade com `LOCK_EX` | [Detalhes](docs/HANDLERS.pt-BR.md#5-fileloghandler) |
+| **`FilelogHandler`** | Disco local | Rotação diária por severidade com `LOCK_EX`, `maxFiles` e `extension` | [Detalhes](docs/HANDLERS.pt-BR.md#5-fileloghandler) |
+| **`StreamHandler`** | `stderr` / `stdout` / arquivo | NDJSON em linha única via `JsonFormatter` para Docker, K8s e Loki | [Detalhes](docs/HANDLERS.pt-BR.md#6-streamhandler--jsonformatter-docker--kubernetes--ndjson) |
 
 ---
 
@@ -177,12 +179,34 @@ $tracker->parameters(
     extraContext: ['tenant_id' => 'empresa_abc']
 );
 
-$tracker->warning('Estoque abaixo do mínimo', ['sku' => 'ABC-123']);
+$tracker->warning('Estoque abaixo do mínimo para {sku}', ['sku' => 'ABC-123']);
+$tracker->info('Falha de login para {email}', ['email' => 'ana@example.com']); // mascarado automaticamente: a**@example.com
 $tracker->error('Timeout no gateway de pagamento', ['pedido_id' => 1042, 'exception' => $e]);
 $tracker->critical('Banco de dados principal inacessível');
 ```
 
 Ordem de resolução do usuário: `$context['user']` / `['username']` → callback `userResolver` → `userName` estático.
+
+### Processors Dinâmicos de Contexto
+
+Registre callbacks executados **apenas quando ocorre um erro**, logo antes da sanitização e do despacho aos handlers:
+
+```php
+use HeliomarPM\ErrorTracker\Processors\GitReleaseProcessor;
+use HeliomarPM\ErrorTracker\Processors\RequestIdProcessor;
+
+$tracker
+    ->addProcessor(new RequestIdProcessor())
+    ->addProcessor(new GitReleaseProcessor())
+    ->addProcessor(fn(array $context): array => [
+        ...$context,
+        'tenant_id' => TenantContext::currentId(),
+    ]);
+
+// Breadcrumbs opcionais e buffer FingersCrossed para logs INFO/NOTICE
+$tracker->parameters(maxBreadcrumbs: 50, bufferLowSeverity: true);
+$tracker->addBreadcrumb('Checkout iniciado', 'checkout', Severity::INFO, ['order_id' => 1042]);
+```
 
 <details>
 <summary><b>Referência da API pública</b></summary>
@@ -197,6 +221,11 @@ $tracker->addMaskedKeys(['cpf']);
 $sanitizer = $tracker->getSanitizer();
 $tracker->addIgnoredCaller('Vendor\\Package\\Internal');
 $ignoredCallers = $tracker->getIgnoredCallers();
+$tracker->addProcessor(fn(array $context): array => [...$context, 'request_id' => 'req-123']);
+$processors = $tracker->getProcessors();
+$tracker->addBreadcrumb('Etapa concluída', 'flow');
+$breadcrumbs = $tracker->getBreadcrumbs();
+$tracker->clearBreadcrumbs();
 $tracker->addHandler($handler);
 $tracker->onCritical(fn() => header('Location: /500.php'));
 $tracker->register();

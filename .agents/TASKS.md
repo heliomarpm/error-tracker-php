@@ -1,7 +1,7 @@
 # Tarefas do Projeto: HeliomarPM ErrorTracker
 
-> **Meta:** Estabilização de código, modernização para PHP 8.2+, suíte de testes, Handlers desacoplados com templates externos, identidade visual e demo para Vercel\
-> **Status:** concluído | **Progresso:** 31/31 (100%) | **WIP:** 0/2 | **Atualizado em:** 2026-12-05
+> **Meta:** Estabilização de código, modernização para PHP 8.2+, suíte de testes, Handlers desacoplados com templates externos, identidade visual, demo para Vercel e evolução inspirada no ecossistema PHP (PSR-3, retenção, breadcrumbs, README global)\
+> **Status:** em andamento | **Progresso:** 39/40 (97%) | **WIP:** 0/2 | **Atualizado em:** 2026-12-26
 
 ## Em progresso
 
@@ -13,9 +13,95 @@
 
 ## Backlog
 
-(nenhuma)
+- [ ] **T-039 · P2 · `InMemoryHandler` (testes), `reset()` para workers longos e ponte PSR-3/Monolog**
+  - Origem: `feature`
+  - Arquivos: `src/Handlers/InMemoryHandler.php`, `src/Handlers/PsrLoggerHandler.php`, [ErrorTracker.php](../src/ErrorTracker.php)
+  - DoD:
+    - [ ] Criar `InMemoryHandler` para facilitar testes de consumidores da biblioteca
+    - [ ] Adicionar `ErrorTracker::reset(): void` para limpar estado/buffers entre jobs em Swoole, RoadRunner, FrankenPHP e workers CLI
+    - [ ] Criar `PsrLoggerHandler` para encaminhar incidentes a qualquer `Psr\Log\LoggerInterface` (ex: Monolog no Laravel/Symfony)
 
 ## Concluídas recentemente
+
+- [x] **T-038 · P2 · `JsonFormatter`, `StreamHandler` e `extension` no `FilelogHandler`** (2026-12-26)
+  - Origem: `feature`
+  - Arquivos: [JsonFormatter.php](../src/Formatters/JsonFormatter.php), [StreamHandler.php](../src/Handlers/StreamHandler.php), [FilelogHandler.php](../src/Handlers/FilelogHandler.php), [JsonFormatterTest.php](../tests/Unit/JsonFormatterTest.php), [StreamHandlerTest.php](../tests/Unit/StreamHandlerTest.php), [FilelogHandlerTest.php](../tests/Unit/FilelogHandlerTest.php), [HANDLERS.md](../docs/HANDLERS.md), [HANDLERS.pt-BR.md](../docs/HANDLERS.pt-BR.md), [README.md](../README.md), [README.pt-BR.md](../README.pt-BR.md), [index.php](../demo/index.php)
+  - Evidência: 135 testes e 620 asserções aprovados no PHPUnit (100%), PHPStan nível 8 com 0 erros (`19/19`), Pint aprovado, `php -l` sem erros nos 7 arquivos
+  - DoD:
+    - [x] Criar `JsonFormatter` (NDJSON de linha única com flags `includeTrace`, `includePayload`, `includeBreadcrumbs`, `prettyPrint`)
+    - [x] Criar `StreamHandler` para `php://stderr`, `php://stdout`, resources e arquivos locais (ex.: `.jsonl`) com `LOCK_EX` opcional
+    - [x] Adicionar parâmetro opcional `extension` em `FilelogHandler` (usado em `getLogFilename()` e `pruneOldFiles()`)
+    - [x] Cobrir com 7 novos testes unitários (`JsonFormatterTest`, `StreamHandlerTest` e `FilelogHandlerTest`)
+    - [x] Documentar em `HANDLERS.md`, `HANDLERS.pt-BR.md`, `README.md`, `README.pt-BR.md` e `demo/index.php`
+
+- [x] **T-037 · P2 · Breadcrumbs / Buffer condicional (`FingersCrossed`)** (2026-12-25)
+  - Origem: `feature`
+  - Arquivos: [ErrorContext.php](../src/ErrorContext.php), [ErrorTracker.php](../src/ErrorTracker.php), [TemplateRenderer.php](../src/Formatters/TemplateRenderer.php), [filelog.tpl](../src/Templates/filelog.tpl), [github_issue_body.tpl](../src/Templates/github_issue_body.tpl), [email_html.tpl](../src/Templates/email_html.tpl), [ErrorTrackerTest.php](../tests/Unit/ErrorTrackerTest.php), [TemplateRendererTest.php](../tests/Unit/TemplateRendererTest.php), [README.md](../README.md), [README.pt-BR.md](../README.pt-BR.md), [TEMPLATES.md](../docs/TEMPLATES.md), [api.php](../demo/api.php), [index.php](../demo/index.php)
+  - Evidência: 128 testes e 580 asserções aprovados no PHPUnit (100%), PHPStan nível 8 com 0 erros (`17/17`), Pint aprovado, `php -l` sem erros nos 7 arquivos
+  - DoD:
+    - [x] Implementar `addBreadcrumb()`, `getBreadcrumbs()`, `clearBreadcrumbs()`, `maxBreadcrumbs` e `bufferLowSeverity` (`FingersCrossed`) com sanitização automática e anexo apenas em `WARNING`/`CRITICAL`
+    - [x] Renderizar `{{breadcrumbs}}` / `<!-- IF_BREADCRUMBS -->` em `email_html.tpl`, `github_issue_body.tpl` e `filelog.tpl`
+    - [x] Cobrir com 3 novos testes unitários (`ErrorTrackerTest` + `TemplateRendererTest`)
+    - [x] Documentar em `README.md`, `README.pt-BR.md` e `docs/TEMPLATES.md` e atualizar `demo/api.php` e `demo/index.php`
+
+- [x] **T-036 · P2 · Sistema de Processors plugáveis (`addProcessor`) no `ErrorTracker`** (2026-12-25)
+  - Origem: `feature`
+  - Arquivos: [ErrorTracker.php](../src/ErrorTracker.php), [RequestIdProcessor.php](../src/Processors/RequestIdProcessor.php), [GitReleaseProcessor.php](../src/Processors/GitReleaseProcessor.php), [ErrorTrackerTest.php](../tests/Unit/ErrorTrackerTest.php), [ProcessorsTest.php](../tests/Unit/ProcessorsTest.php), [README.md](../README.md), [README.pt-BR.md](../README.pt-BR.md), [api.php](../demo/api.php), [index.php](../demo/index.php)
+  - Evidência: 125 testes e 539 asserções aprovados no PHPUnit (100%), PHPStan nível 8 com 0 erros (`17/17`), Pint aprovado, `php -l` sem erros nos 7 arquivos
+  - DoD:
+    - [x] Implementar `addProcessor()` e `getProcessors()` no `ErrorTracker`, executados em `try/catch` antes da sanitização e despacho
+    - [x] Criar `RequestIdProcessor` e `GitReleaseProcessor` opcionais em `src/Processors/`
+    - [x] Cobrir com 7 novos testes unitários (`ErrorTrackerTest` + `ProcessorsTest`)
+    - [x] Documentar em `README.md` e `README.pt-BR.md` e atualizar `demo/api.php` e `demo/index.php`
+
+- [x] **T-035 · P1 · Suporte a `#[SensitiveParameter]` (PHP 8.2+) e melhorias no `DataSanitizer`** (2026-12-25)
+  - Origem: `security`
+  - Arquivos: [DataSanitizer.php](../src/DataSanitizer.php), [DataSanitizerTest.php](../tests/Unit/DataSanitizerTest.php), [README.md](../README.md), [README.pt-BR.md](../README.pt-BR.md), [index.php](../demo/index.php)
+  - Evidência: 118 testes e 509 asserções aprovados no PHPUnit (100%), PHPStan nível 8 com 0 erros (`15/15`), Pint aprovado (`src/DataSanitizer.php` e `tests/Unit/DataSanitizerTest.php`), `php -l` sem erros; documentação atualizada nos READMEs e no `Playground LGPD` da demo
+  - DoD:
+    - [x] Detectar propriedades/parâmetros marcados com `#[SensitiveParameter]` e instâncias `SensitiveParameterValue` mantendo compatibilidade com PHP 8.1 (`class_exists('SensitiveParameter')`)
+    - [x] Sanitizar objetos (`stdClass`, DTOs, `JsonSerializable`, `Stringable` com `#[SensitiveParameter]`) com proteção contra ciclos (`[CIRCULAR_REFERENCE]`) e cache estático de reflexão
+    - [x] Cobrir com 4 novos testes unitários em `tests/Unit/DataSanitizerTest.php`
+    - [x] Documentar em `README.md`, `README.pt-BR.md` e `demo/index.php`
+
+- [x] **T-034 · P1 · Adicionar política de retenção (`$maxFiles`) no `FilelogHandler`** (2026-12-25)
+  - Origem: `feature`
+  - Arquivos: [FilelogHandler.php](../src/Handlers/FilelogHandler.php), [FilelogHandlerTest.php](../tests/Unit/FilelogHandlerTest.php), [HANDLERS.md](../docs/HANDLERS.md), [HANDLERS.pt-BR.md](../docs/HANDLERS.pt-BR.md)
+  - Evidência: 114 testes e 498 asserções aprovados no PHPUnit (100%), PHPStan nível 8 com 0 erros (`15/15`), Pint aprovado (`src/Handlers/FilelogHandler.php` e `tests/Unit/FilelogHandlerTest.php`), `php -l` sem erros
+  - DoD:
+    - [x] Adicionar parâmetro opcional `int $maxFiles = 0` (`0` = ilimitado, retrocompatível) em `FilelogHandler::__construct()`
+    - [x] Remover arquivos `{$severity}_YYYYMMDD.log` excedentes mantendo apenas os `$maxFiles` mais recentes (sem tocar em outras severidades ou nomes customizados, com cache por `severidade_YYYYMMDD`)
+    - [x] Cobrir com 3 novos testes unitários em `tests/Unit/FilelogHandlerTest.php`
+    - [x] Documentar `maxFiles` em `docs/HANDLERS.md` e `docs/HANDLERS.pt-BR.md`
+
+- [x] **T-033 · P1 · Completar conformidade PSR-3 (`provide` + interpolação `{placeholder}`)** (2026-12-25)
+  - Origem: `psr-3`
+  - Arquivos: [composer.json](../composer.json), [ErrorTracker.php](../src/ErrorTracker.php), [ErrorTrackerTest.php](../tests/Unit/ErrorTrackerTest.php)
+  - Evidência: 111 testes e 481 asserções aprovados no PHPUnit (100%), PHPStan nível 8 com 0 erros (`15/15`), Pint aprovado (`src/ErrorTracker.php` e `tests/Unit/ErrorTrackerTest.php`), `composer.json` e `php -l` válidos
+  - DoD:
+    - [x] Adicionar `"provide": { "psr/log-implementation": "3.0.0" }` em `composer.json`
+    - [x] Implementar interpolação PSR-3 de `{chave}` com `$context` em `ErrorTracker::log()` respeitando sanitização e ignorando objetos não-`Stringable` (passagem única com `strtr`)
+    - [x] Cobrir com 3 novos testes unitários em `tests/Unit/ErrorTrackerTest.php`
+
+- [x] **T-040 · P2 · Manter `docs/HANDLERS.md` bilíngue (EN + PT-BR)** (2026-12-25)
+  - Origem: `docs`
+  - Arquivos: [HANDLERS.md](../docs/HANDLERS.md), [HANDLERS.pt-BR.md](../docs/HANDLERS.pt-BR.md), [README.md](../README.md), [README.pt-BR.md](../README.pt-BR.md)
+  - Evidência: `DocumentationCoverageTest` aprovado no PHPUnit (`111/111`), âncoras e links atualizados em ambos os READMEs (incluindo bloco recolhível `Public API reference` / `Referência da API pública`)
+  - DoD:
+    - [x] Traduzir `docs/HANDLERS.md` para inglês como padrão, com seletor de idioma no topo (`🇺🇸 English | 🇧🇷 Português`)
+    - [x] Criar `docs/HANDLERS.pt-BR.md` espelhado em português com seletor de idioma no topo (`🇺🇸 English | 🇧🇷 Português`)
+    - [x] Atualizar links e âncoras correspondentes em `README.md` e `README.pt-BR.md`
+
+- [x] **T-032 · P1 · Reestruturar README (EN + PT-BR), capturar screenshots da demo e consolidar docs** (2026-12-25)
+  - Origem: `docs`
+  - Arquivos: [README.md](../README.md), [README.pt-BR.md](../README.pt-BR.md), [HANDLERS.md](../docs/HANDLERS.md), [composer.json](../composer.json), `docs/assets/demo-overview.png`, `docs/assets/demo-sanitizer.png`, `docs/assets/demo-github-issue.png`
+  - Evidência: `composer.json` validado via `json_decode(..., JSON_THROW_ON_ERROR)`, 3 screenshots capturados da Live Demo (`https://error-tracker-php.vercel.app`) e não vazios (>218 KB cada); nenhum arquivo `.php` alterado. Observação: PHPUnit 13.4.3 falhou no sandbox com `Cannot open bootstrap script "vendor/autoload.php"` mesmo com `require 'vendor/autoload.php'` funcionando normalmente.
+  - DoD:
+    - [x] Capturar screenshots reais da Live Demo em `docs/assets/`
+    - [x] Mover guia detalhado do `GitHubIssueHandler` (PAT, parâmetros e exemplos A/B/C/D) para `docs/HANDLERS.md`
+    - [x] Reescrever `README.md` em inglês enxuto (~210 linhas) com tabela comparativa e Quick Start curto
+    - [x] Criar `README.pt-BR.md` espelhado em português
+    - [x] Traduzir `"description"` em `composer.json` para inglês
 
 - [x] **T-031 · P2 · Refatorar SmtpTransport::send() (Complex Method)** (2026-12-05)
   - Origem: `refactor`

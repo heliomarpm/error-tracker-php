@@ -6,6 +6,7 @@ namespace HeliomarPM\ErrorTracker\Tests\Unit;
 
 use Exception;
 use HeliomarPM\ErrorTracker\ErrorContext;
+use HeliomarPM\ErrorTracker\Formatters\JsonFormatter;
 use HeliomarPM\ErrorTracker\Handlers\FilelogHandler;
 use HeliomarPM\ErrorTracker\Severity;
 use PHPUnit\Framework\TestCase;
@@ -190,5 +191,31 @@ class FilelogHandlerTest extends TestCase
         $this->assertFileExists($handler->getLogFilename($context));
         $this->assertFileExists("{$this->tempLogDir}/CRITICAL_custom.log");
         $this->assertFileExists("{$this->tempLogDir}/WARNING_20260101.log");
+    }
+
+    public function testSupportsCustomExtensionWithJsonFormatterAndPruning(): void
+    {
+        file_put_contents("{$this->tempLogDir}/CRITICAL_20260101.jsonl", "{}\n");
+        file_put_contents("{$this->tempLogDir}/CRITICAL_20260102.jsonl", "{}\n");
+
+        $handler = new FilelogHandler(
+            logDirectory: $this->tempLogDir,
+            formatter: new JsonFormatter(includeTrace: false),
+            maxFiles: 2,
+            extension: '.jsonl'
+        );
+        $context = new ErrorContext(new Exception('NDJSON log'), [], Severity::CRITICAL);
+
+        $handler->report($context);
+
+        $todayFile = $handler->getLogFilename($context);
+        $this->assertStringEndsWith('.jsonl', $todayFile);
+        $this->assertFileExists($todayFile);
+        $this->assertFileDoesNotExist("{$this->tempLogDir}/CRITICAL_20260101.jsonl");
+        $this->assertFileExists("{$this->tempLogDir}/CRITICAL_20260102.jsonl");
+
+        $decoded = json_decode(trim((string)file_get_contents($todayFile)), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame('NDJSON log', $decoded['message']);
+        $this->assertArrayNotHasKey('trace', $decoded);
     }
 }

@@ -12,6 +12,7 @@ final class FilelogHandler extends AbstractHandler
   private string $logDirectory;
   private string $templatePath;
   private int $maxFiles;
+  private string $extension;
 
   /** @var array<string, true> */
   private array $prunedKeys = [];
@@ -25,19 +26,23 @@ final class FilelogHandler extends AbstractHandler
    * @param array<Severity>|null $notifySeverities Níveis de severidade que gravam log (null grava todas).
    * @param (callable(ErrorContext): string)|null $formatter Callback customizado para formatação.
    * @param int $maxFiles Quantidade máxima de arquivos diários mantidos por severidade (0 = ilimitado).
+   * @param string $extension Extensão dos arquivos gerados (padrão: `log`, ex.: `jsonl` para NDJSON).
    */
   public function __construct(
       string $logDirectory,
       ?string $templateOrPath = null,
       ?array $notifySeverities = null,
       ?callable $formatter = null,
-      int $maxFiles = 0
+      int $maxFiles = 0,
+      string $extension = 'log'
   ) {
     parent::__construct($notifySeverities);
     $this->logDirectory = rtrim($logDirectory, '/\\');
     $this->templatePath = $templateOrPath ?? dirname(__DIR__) . '/Templates/filelog.tpl';
     $this->formatter = $formatter;
     $this->maxFiles = max(0, $maxFiles);
+    $normalizedExt = ltrim(trim($extension), '.');
+    $this->extension = $normalizedExt !== '' ? $normalizedExt : 'log';
 
     // Garante que o diretório de logs exista
     if (!is_dir($this->logDirectory)) {
@@ -86,7 +91,7 @@ final class FilelogHandler extends AbstractHandler
   public function getLogFilename(ErrorContext $context, ?string $date = null): string
   {
     $dateStr = $date ?? date('Ymd');
-    return "{$this->logDirectory}/{$context->severity->name}_{$dateStr}.log";
+    return "{$this->logDirectory}/{$context->severity->name}_{$dateStr}.{$this->extension}";
   }
 
   /**
@@ -94,12 +99,12 @@ final class FilelogHandler extends AbstractHandler
    */
   private function pruneOldFiles(Severity $severity): void
   {
-    $files = @glob("{$this->logDirectory}/{$severity->name}_*.log");
+    $files = @glob("{$this->logDirectory}/{$severity->name}_*.{$this->extension}");
     if ($files === false) {
       return;
     }
 
-    $pattern = '/^' . preg_quote($severity->name, '/') . '_\d{8}\.log$/';
+    $pattern = '/^' . preg_quote($severity->name, '/') . '_\d{8}\.' . preg_quote($this->extension, '/') . '$/';
     $matchedFiles = array_values(array_filter(
         $files,
         static fn(string $path): bool => preg_match($pattern, basename($path)) === 1

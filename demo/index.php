@@ -1747,10 +1747,11 @@
                 <!-- Tab 2: Playground de Sanitização LGPD -->
                 <div id="pane-playground" class="workspace-pane">
                     <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">
-                        O <code>DataSanitizer</code> ofusca e-mails, CPFs e cartões, além de ocultar senhas, tokens e
-                        dados de conexão (DSNs, URIs, <code>PDO</code>/<code>mysqli</code>) em <code>$_POST</code>,
-                        <code>$_SERVER</code>, mensagens e traces antes do despacho. É habilitado por padrão e opcional
-                        (<code>sanitize: true|false</code>).
+                        O <code>DataSanitizer</code> ofusca e-mails, CPFs e cartões, além de ocultar senhas, tokens,
+                        dados de conexão (DSNs, URIs, <code>PDO</code>/<code>mysqli</code>), objetos (com proteção contra
+                        ciclos) e <code>#[SensitiveParameter]</code> (PHP 8.2+) em <code>$_POST</code>,
+                        <code>$_SERVER</code>, <code>context</code>, mensagens e traces antes do despacho. É habilitado
+                        por padrão e opcional (<code>sanitize: true|false</code>).
                     </p>
 
                     <form id="sanitizerForm" onsubmit="handleSanitizeSubmit(event)">
@@ -2008,6 +2009,17 @@ $tracker->parameters(
     sanitize: true // Padrão true; use false para desativar todo o mascaramento
 );
 
+// Processors dinâmicos (executados apenas quando um erro ocorre)
+$tracker->addProcessor(new \HeliomarPM\ErrorTracker\Processors\RequestIdProcessor())
+        ->addProcessor(fn(array $context): array => [
+            ...$context,
+            'tenant_id' => TenantContext::currentId(),
+        ]);
+
+// Breadcrumbs e buffer condicional FingersCrossed (anexados em WARNING/CRITICAL)
+$tracker->parameters(maxBreadcrumbs: 50, bufferLowSeverity: true);
+$tracker->addBreadcrumb('Checkout iniciado', 'checkout', Severity::INFO, ['order_id' => 1042]);
+
 // Ativação dos interceptadores nativos
 $tracker->register();</pre>
                         </div>
@@ -2105,10 +2117,19 @@ use HeliomarPM\ErrorTracker\Handlers\EmailHandler;
 use HeliomarPM\ErrorTracker\Transports\SmtpTransport;
 use HeliomarPM\ErrorTracker\Severity;
 
-// Log rotacionado diariamente com proteção de escrita exclusiva LOCK_EX
+// Log rotacionado diariamente com retenção automática e proteção LOCK_EX
 $filelog = new FilelogHandler(
     logDirectory: __DIR__ . '/storage/logs',
-    notifySeverities: [Severity::CRITICAL, Severity::WARNING]
+    notifySeverities: [Severity::CRITICAL, Severity::WARNING],
+    maxFiles: 14,
+    extension: 'jsonl',
+    formatter: new \HeliomarPM\ErrorTracker\Formatters\JsonFormatter()
+);
+
+// Saída estruturada NDJSON para Docker / Kubernetes / Grafana Loki
+$stream = new \HeliomarPM\ErrorTracker\Handlers\StreamHandler(
+    stream: 'php://stderr',
+    notifySeverities: [Severity::WARNING, Severity::CRITICAL]
 );
 
 // Disparo de e-mail multipart (HTML + Texto) via SMTP autenticado (ou fallback mail() se omitido)
@@ -2127,7 +2148,7 @@ $email = new EmailHandler(
     multipart: true
 );
 
-$tracker->addHandler($filelog)->addHandler($email);</pre>
+$tracker->addHandler($filelog)->addHandler($stream)->addHandler($email);</pre>
                         </div>
                     </div>
 

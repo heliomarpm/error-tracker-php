@@ -278,7 +278,8 @@ Writes structured logs to disk with automatic daily rotation per severity and ex
 By default, it uses the `filelog.tpl` template, producing clean diagnostic headers (error type, chained root cause, user, memory usage, hash, and simplified stack trace).
 
 * `notifySeverities`: Severity levels persisted to disk (e.g., `[Severity::CRITICAL, Severity::WARNING]`). If omitted or `null`, all severities are logged.
-* `maxFiles`: Maximum number of daily log files retained per severity (`0` = unlimited, default). Older `{$severity}_YYYYMMDD.log` files are pruned automatically.
+* `maxFiles`: Maximum number of daily log files retained per severity (`0` = unlimited, default). Older `{$severity}_YYYYMMDD.{$extension}` files are pruned automatically.
+* `extension`: File extension used for rotated files (default: `'log'`; use `'jsonl'` with `JsonFormatter` for NDJSON).
 
 ```php
 use HeliomarPM\ErrorTracker\Handlers\FilelogHandler;
@@ -303,7 +304,43 @@ $handler = new FilelogHandler(
 
 ---
 
-## 6. Creating a Custom Handler
+## 6. StreamHandler & JsonFormatter (Docker / Kubernetes / NDJSON)
+
+Writes structured single-line JSON (NDJSON / JSON Lines) to any PHP stream (`php://stderr`, `php://stdout`, open resource) or single file (e.g., `storage/logs/errors.jsonl`) — ideal for Docker, Kubernetes, CloudWatch, Grafana Loki, and Datadog.
+
+```php
+use HeliomarPM\ErrorTracker\Formatters\JsonFormatter;
+use HeliomarPM\ErrorTracker\Handlers\StreamHandler;
+use HeliomarPM\ErrorTracker\Severity;
+
+$tracker->addHandler(new StreamHandler(
+    stream: 'php://stderr',
+    notifySeverities: [Severity::WARNING, Severity::CRITICAL],
+    formatter: new JsonFormatter(
+        includeTrace: true,
+        includePayload: true,
+        includeBreadcrumbs: true
+    )
+));
+```
+
+You can also pair `JsonFormatter` with `FilelogHandler` using `extension: 'jsonl'` for daily rotated NDJSON files:
+
+```php
+use HeliomarPM\ErrorTracker\Formatters\JsonFormatter;
+use HeliomarPM\ErrorTracker\Handlers\FilelogHandler;
+
+$tracker->addHandler(new FilelogHandler(
+    logDirectory: __DIR__ . '/storage/logs',
+    formatter: new JsonFormatter(),
+    maxFiles: 14,
+    extension: 'jsonl'
+));
+```
+
+---
+
+## 7. Creating a Custom Handler
 
 Implement `HandlerInterface` (or extend `HeliomarPM\ErrorTracker\Handlers\AbstractHandler` to reuse `shouldReport()` and `renderer()`):
 
